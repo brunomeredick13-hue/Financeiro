@@ -51,6 +51,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .kpi .l{color:var(--mut);font-size:12px}
 .kpi .v{font-size:19px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
 .ki{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--kc);background:color-mix(in srgb,var(--kc) 16%,transparent)}
+.kpi.k-in,.kpi.k-out{cursor:pointer}.kpi.k-in:hover,.kpi.k-out:hover{filter:brightness(1.15)}
 .k-in{--kc:var(--in)}.k-out{--kc:var(--out)}.k-warn{--kc:var(--warn)}.k-res{--kc:var(--acc)}
 
 /* painel */
@@ -832,7 +833,10 @@ function render() {
   const ent = base.filter(l => l.tipo === 'entrada'), sai = base.filter(l => l.tipo === 'saida');
 
   // KPIs
-  $('#kRec').textContent = brl(soma(ent.filter(l => l.status === 'pago')));
+  // Recebido ignora investimentos, estornos e venda de milhas
+  const foraRec = l => { const c = contas.find(x => x.id == l.conta_id); const k = (l.categorias?.nome || '').toLowerCase();
+    return c?.tipo === 'investimento' || k === 'estorno' || k.startsWith('venda de milhas'); };
+  $('#kRec').textContent = brl(soma(ent.filter(l => l.status === 'pago' && !foraRec(l))));
   $('#kPago').textContent = brl(soma(sai.filter(l => l.status === 'pago')));
   const restMeta = metasRestantes(sai);
   $('#kFalta').textContent = brl(soma(sai.filter(l => l.status !== 'pago')) + restMeta);
@@ -1009,6 +1013,9 @@ function irPara(a) {
   if (a === 'contas') renderContasTab();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+function irTipo(t) { fTipo = t; setSeg($('#segTipo'), t); fConta = null; fCat = null; busca = ''; $('#busca').value = ''; render(); irPara('lanc'); }
+document.querySelector('.kpi.k-in').onclick = () => irTipo('entrada');
+document.querySelector('.kpi.k-out').onclick = () => irTipo('saida');
 $('#abas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) irPara(b.dataset.a); });
 
 // do painel para os lançamentos já filtrados
