@@ -311,7 +311,7 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
 
   <!-- ===== PAINEL ===== -->
   <section id="abaPainel" class="painel">
-    <div class="gh" style="margin:0"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg>Contas e investimentos</b><span class="mut" style="font-size:12px">saldo previsto no fim do mês</span></div>
+    <div class="gh" style="margin:0"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg>Contas e investimentos</b><span class="mut" style="font-size:12px">saldo atual</span></div>
     <div class="porconta" id="contasSaldo"></div>
     <div class="gh" style="margin:0"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Cartões e outros</b><span class="mut" style="font-size:12px">gastos do mês (fatura)</span></div>
     <div class="porconta" id="porConta"></div>
@@ -860,9 +860,7 @@ function renderPainel(base, ent, sai) {
     const e = estiloConta(x.c.id);
     return `<button class="pc ${e.inv ? 'inv' : ''}" style="--c:${e.cor}" data-conta="${x.c.id}" title="Ver lançamentos desta conta">
       <span class="n"><span class="ic">${SVG(e.ic)}</span>${esc(x.c.nome)}</span>
-      <span class="t" style="color:${x.prev < 0 ? 'var(--out)' : 'var(--txt)'}">${brl(x.prev)}</span>
-      <span class="s">Hoje (só pagos): ${brl(x.real)}</span>
-      <span class="s">Anterior ${brl(x.ant)} · +${brl(x.ent)} · −${brl(x.sai)}</span>
+      <span class="t" style="color:${x.real < 0 ? 'var(--out)' : 'var(--txt)'}">${brl(x.real)}</span>
     </button>`;
   }).join('') || '<div class="mut">Nenhuma conta corrente cadastrada. Veja a aba Contas.</div>';
 
@@ -882,8 +880,6 @@ function renderPainel(base, ent, sai) {
     return `<button class="pc ${e.inv ? 'inv' : ''}" style="--c:${e.cor}" data-conta="${id}" title="Ver lançamentos desta conta">
       <span class="n"><span class="ic">${SVG(e.ic)}</span>${esc(c.nome)}</span>
       <span class="t">${brl(c.total)}</span>
-      <span class="s">Pago ${brl(c.pago)}${c.aberto ? ' · aberto ' + brl(c.aberto) : ''}</span>
-      <span class="s" style="border-top:1px solid rgba(255,255,255,.06);padding-top:6px;margin-top:4px">Fatura de ${nomeProx}: <b style="color:var(--txt)">${brl(c.prox)}</b></span>
     </button>`;
   }).join('') || '<div class="mut">Sem gastos em cartão neste mês.</div>';
 
