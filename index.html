@@ -397,6 +397,13 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
       <b>Saldo inicial:</b> quanto havia na conta antes do primeiro mês lançado. O saldo de cada mês passa automaticamente para o mês seguinte.<br>
       <b>Cartões e "outros"</b> não têm saldo próprio: os gastos deles são descontados da conta escolhida em "Gastos saem da conta".
     </p>
+    <div class="card" style="margin-top:16px">
+      <div class="gh"><b>Bancos conectados (importação automática)</b>
+        <span class="row"><button class="lnk" id="bSyncBanco">Buscar agora</button><button class="btn pri" id="bConectar">Conectar banco</button></span></div>
+      <div id="bancosLista" class="mut" style="font-size:13px">Nenhum banco conectado.</div>
+      <div class="msg" id="bcMsg"></div>
+      <p class="mut" style="font-size:12px;margin:8px 0 0">Os gastos são buscados todo dia de manhã. Escolha em qual conta do site cada conta do banco deve entrar; contas sem vínculo não são importadas. Lançamentos importados entram sem categoria.</p>
+    </div>
   </section>
 
   <section id="abaFixos" class="hidden">
@@ -624,7 +631,77 @@ function linhaConta(c) {
 function renderContasTab() {
   $('#ctMsg').textContent = '';
   $('#tbodyContas').innerHTML = contas.map(linhaConta).join('') + linhaConta({});
+  renderBancos();
 }
+
+/* ---------- PLUGGY (bancos conectados) ---------- */
+async function chamaPluggy(acao, extra = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(SUPABASE_URL + '/functions/v1/pluggy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + session.access_token },
+    body: JSON.stringify({ acao, ...extra })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.erro) throw new Error(j.erro || ('erro ' + r.status));
+  return j;
+}
+async function renderBancos() {
+  const [{ data: itens }, { data: pc }] = await Promise.all([
+    sb.from('pluggy_items').select('*').order('created_at'),
+    sb.from('pluggy_contas').select('*').order('created_at')
+  ]);
+  if (!itens || !itens.length) { $('#bancosLista').textContent = 'Nenhum banco conectado.'; return; }
+  const opts = sel => '<option value="">— não importar —</option>' + contas.filter(c => c.ativa).map(c => `<option value="${c.id}" ${sel == c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+  $('#bancosLista').innerHTML = itens.map(it => `
+    <div style="padding:8px 0;border-top:1px solid #33284A">
+      <div style="color:var(--txt);font-weight:600">${esc(it.nome)} <span class="mut" style="font-weight:400;font-size:12px">· última busca: ${it.ultima_sync ? new Date(it.ultima_sync).toLocaleString('pt-BR') : 'nunca'}</span></div>
+      ${(pc || []).filter(a => a.item_id === it.item_id).map(a => `
+        <div class="row" style="justify-content:space-between;margin-top:6px">
+          <span>${esc(a.nome)} <span class="mut">(${a.tipo === 'CREDIT' ? 'cartão' : 'conta'})</span></span>
+          <select class="f" data-pacc="${esc(a.account_id)}" style="min-height:36px">${opts(a.conta_id)}</select>
+        </div>`).join('') || '<div class="mut">Sem contas encontradas ainda.</div>'}
+    </div>`).join('');
+}
+$('#bancosLista').addEventListener('change', async e => {
+  const s = e.target.closest('[data-pacc]'); if (!s) return;
+  const { error } = await sb.from('pluggy_contas').update({ conta_id: s.value ? +s.value : null }).eq('account_id', s.dataset.pacc);
+  $('#bcMsg').textContent = error ? 'Erro: ' + error.message : 'Vínculo salvo. Toque em "Buscar agora" para importar.';
+});
+$('#bSyncBanco').onclick = async () => {
+  $('#bcMsg').textContent = 'Buscando lançamentos...';
+  try {
+    const r = await chamaPluggy('sync');
+    const n = r.out.reduce((t, x) => t + (x.novos || 0), 0);
+    const erro = r.out.find(x => x.erro);
+    $('#bcMsg').textContent = erro ? 'Erro: ' + erro.erro : `${n} lançamento(s) novo(s) importado(s).`;
+    renderBancos(); carregarMes();
+  } catch (e) { $('#bcMsg').textContent = 'Erro: ' + e.message; }
+};
+function carregaScript(src) {
+  return new Promise((ok, falha) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => falha(new Error('não carregou ' + src)); document.head.appendChild(s); });
+}
+$('#bConectar').onclick = async () => {
+  const msg = t => $('#bcMsg').textContent = t;
+  try {
+    msg('Abrindo conexão...');
+    if (!window.PluggyConnect) await carregaScript('https://cdn.pluggy.ai/pluggy-connect/v2.14.2/pluggy-connect.js');
+    const PC = window.PluggyConnect?.PluggyConnect || window.PluggyConnect?.default || window.PluggyConnect;
+    if (typeof PC !== 'function') throw new Error('widget da Pluggy indisponível');
+    const { token } = await chamaPluggy('token');
+    const w = new PC({
+      connectToken: token, connectorIds: [200], selectedConnectorId: 200, theme: 'dark',
+      onSuccess: async data => {
+        msg('Banco conectado. Salvando...');
+        try { await chamaPluggy('salvar', { itemId: data.item.id }); msg('Conectado! Agora escolha abaixo em qual conta cada uma entra.'); renderBancos(); }
+        catch (e) { msg('Erro ao salvar: ' + e.message); }
+      },
+      onError: e => msg('Erro na conexão: ' + (e?.message || e))
+    });
+    await w.init();
+    msg('');
+  } catch (e) { msg('Erro: ' + e.message); }
+};
 $('#bSalvarContas').onclick = async () => {
   const b = $('#bSalvarContas'), msg = t => $('#ctMsg').textContent = t;
   const ops = [];
