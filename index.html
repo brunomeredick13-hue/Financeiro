@@ -64,6 +64,12 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .pc .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 28%,transparent);color:color-mix(in srgb,var(--c) 80%,#fff)}
 .pc .t{font-size:21px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
 .pc .s{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.pc{flex-direction:row;align-items:center;gap:12px}
+.pc .ic{flex:none;width:36px;height:36px;border-radius:10px}
+.pc.pj .ic{background:rgba(255,255,255,.08);color:#E5E7EB}
+.porconta{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.rf{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--mut);opacity:.55;display:grid;place-items:center}
+.rf:hover{opacity:1;background:var(--card)}
 .pgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;align-items:start}
 @media(max-width:1000px){.pgrid{grid-template-columns:minmax(0,1fr)}}
 
@@ -245,7 +251,7 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
   .porconta{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .pc{padding:10px}
   .pc .n{font-size:12px}
-  .pc .ic{width:24px;height:24px}
+  .pc .ic{width:30px;height:30px;border-radius:9px}
   .pc .t{font-size:16px}
   .pc .s{font-size:11px}
   .cb{padding:6px 4px;font-size:13px}
@@ -281,6 +287,7 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
         </span>
       </button>
       <div class="row">
+        <button class="rf" id="bAtualizar" title="Atualizar" aria-label="Atualizar"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
         <button class="olho" id="bOlho" aria-label="Ocultar valores" title="Ocultar/mostrar valores"></button>
         <div class="seg" id="segPF">
           <button data-v="todos" class="on">Tudo</button>
@@ -547,9 +554,10 @@ const IC = {
 function estiloConta(id) {
   const c = contas.find(x => x.id == id) || {};
   const n = (c.nome || '').toLowerCase();
-  if (n.includes('nubank')) return { cor: '#8A05BE', ic: IC.cartao };
-  if (n.includes('pix') || n.includes('dinheiro')) return { cor: '#32BCAD', ic: IC.pix };
   if (c.tipo === 'investimento' || n.includes('invest')) return { cor: '#F5B83D', ic: IC.invest, inv: true };
+  if (n.includes('nubank') && n.includes('pj')) return { cor: '#E5E7EB', ic: c.tipo === 'cartao' ? IC.cartao : IC.carteira, pj: true };
+  if (n.includes('nubank')) return { cor: '#8A05BE', ic: c.tipo === 'cartao' ? IC.cartao : IC.carteira };
+  if (n.includes('pix') || n.includes('dinheiro')) return { cor: '#32BCAD', ic: IC.pix };
   if (c.tipo === 'corrente') return { cor: '#32BCAD', ic: IC.carteira };
   if (n.includes('mercado pago')) return { cor: '#00B1EA', ic: IC.carteira };
   if (n.includes('picpay')) return { cor: '#21C25E', ic: IC.carteira };
@@ -646,6 +654,7 @@ function pintaOlho() {
   $('#bOlho').classList.toggle('on', oculto);
   $('#bOlho').setAttribute('aria-label', oculto ? 'Mostrar valores' : 'Ocultar valores');
 }
+$('#bAtualizar').onclick = () => location.reload();
 $('#bOlho').onclick = () => {
   oculto = !oculto;
   try { localStorage.setItem('fin_oculto', oculto ? '1' : '0'); } catch (e) {}
@@ -862,8 +871,8 @@ function renderPainel(base, ent, sai) {
   // contas com saldo (corrente / investimento)
   $('#contasSaldo').innerHTML = saldosContas().map(x => {
     const e = estiloConta(x.c.id);
-    return `<button class="pc ${e.inv ? 'inv' : ''}" style="--c:${e.cor}" data-conta="${x.c.id}" title="Ver lançamentos desta conta">
-      <span class="n"><span class="ic">${SVG(e.ic)}</span>${esc(x.c.nome)}</span>
+    return `<button class="pc ${e.pj ? 'pj' : ''}" style="--c:${e.cor}" data-conta="${x.c.id}" title="${esc(x.c.nome)}" aria-label="${esc(x.c.nome)}">
+      <span class="ic">${SVG(e.ic, 18)}</span>
       <span class="t" style="color:${x.real < 0 ? 'var(--out)' : 'var(--txt)'}">${brl(x.real)}</span>
     </button>`;
   }).join('') || '<div class="mut">Nenhuma conta corrente cadastrada. Veja a aba Contas.</div>';
@@ -881,8 +890,8 @@ function renderPainel(base, ent, sai) {
   const nomeProx = MESES[(mes.getMonth() + 1) % 12].toLowerCase();
   $('#porConta').innerHTML = Object.entries(porConta).sort((a, b) => b[1].total - a[1].total).map(([id, c]) => {
     const e = estiloConta(id);
-    return `<button class="pc ${e.inv ? 'inv' : ''}" style="--c:${e.cor}" data-conta="${id}" title="Ver lançamentos desta conta">
-      <span class="n"><span class="ic">${SVG(e.ic)}</span>${esc(c.nome)}</span>
+    return `<button class="pc ${e.pj ? 'pj' : ''}" style="--c:${e.cor}" data-conta="${id}" title="${esc(c.nome)}" aria-label="${esc(c.nome)}">
+      <span class="ic">${SVG(e.ic, 18)}</span>
       <span class="t">${brl(c.total)}</span>
     </button>`;
   }).join('') || '<div class="mut">Sem gastos em cartão neste mês.</div>';
