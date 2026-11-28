@@ -67,6 +67,9 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .pc{flex-direction:row;align-items:center;gap:12px}
 .pc .ic{flex:none;width:36px;height:36px;border-radius:10px}
 .pc.pj .ic{background:rgba(255,255,255,.08);color:#E5E7EB}
+.pc .ic.lgo{background:none;overflow:hidden}
+.pc .ic.lgo img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.pc.pj .ic.lgo img{filter:grayscale(1) brightness(1.35);opacity:.85}
 .porconta{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .rf{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--mut);opacity:.55;display:grid;place-items:center}
 .rf:hover{opacity:1;background:var(--card)}
@@ -551,12 +554,18 @@ const IC = {
   edit: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/>',
   lixo: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>'
 };
+const icone = e => e.logo
+  ? `<span class="ic lgo"><img src="https://www.google.com/s2/favicons?domain=${e.logo}&sz=64" alt="" onerror="this.parentNode.classList.remove('lgo');this.outerHTML=SVG(IC.carteira,18)"></span>`
+  : `<span class="ic">${SVG(e.ic, 18)}</span>`;
 function estiloConta(id) {
   const c = contas.find(x => x.id == id) || {};
   const n = (c.nome || '').toLowerCase();
+  if (n.includes('nubank') && n.includes('pj')) return { cor: '#E5E7EB', ic: IC.cartao, logo: 'nubank.com.br', pj: true };
+  if (n.includes('nubank')) return { cor: '#8A05BE', ic: IC.cartao, logo: 'nubank.com.br' };
+  if (n.includes('picpay')) return { cor: '#21C25E', ic: IC.carteira, logo: 'picpay.com' };
+  if (n.includes('mercado pago')) return { cor: '#00B1EA', ic: IC.carteira, logo: 'mercadopago.com.br' };
+  if (n.includes('inter')) return { cor: '#FF7A00', ic: IC.carteira, logo: 'inter.co' };
   if (c.tipo === 'investimento' || n.includes('invest')) return { cor: '#F5B83D', ic: IC.invest, inv: true };
-  if (n.includes('nubank') && n.includes('pj')) return { cor: '#E5E7EB', ic: c.tipo === 'cartao' ? IC.cartao : IC.carteira, pj: true };
-  if (n.includes('nubank')) return { cor: '#8A05BE', ic: c.tipo === 'cartao' ? IC.cartao : IC.carteira };
   if (n.includes('pix') || n.includes('dinheiro')) return { cor: '#32BCAD', ic: IC.pix };
   if (c.tipo === 'corrente') return { cor: '#32BCAD', ic: IC.carteira };
   if (n.includes('mercado pago')) return { cor: '#00B1EA', ic: IC.carteira };
@@ -872,7 +881,7 @@ function renderPainel(base, ent, sai) {
   $('#contasSaldo').innerHTML = saldosContas().map(x => {
     const e = estiloConta(x.c.id);
     return `<button class="pc ${e.pj ? 'pj' : ''}" style="--c:${e.cor}" data-conta="${x.c.id}" title="${esc(x.c.nome)}" aria-label="${esc(x.c.nome)}">
-      <span class="ic">${SVG(e.ic, 18)}</span>
+      ${icone(e)}
       <span class="t" style="color:${x.real < 0 ? 'var(--out)' : 'var(--txt)'}">${brl(x.real)}</span>
     </button>`;
   }).join('') || '<div class="mut">Nenhuma conta corrente cadastrada. Veja a aba Contas.</div>';
@@ -891,7 +900,7 @@ function renderPainel(base, ent, sai) {
   $('#porConta').innerHTML = Object.entries(porConta).sort((a, b) => b[1].total - a[1].total).map(([id, c]) => {
     const e = estiloConta(id);
     return `<button class="pc ${e.pj ? 'pj' : ''}" style="--c:${e.cor}" data-conta="${id}" title="${esc(c.nome)}" aria-label="${esc(c.nome)}">
-      <span class="ic">${SVG(e.ic, 18)}</span>
+      ${icone(e)}
       <span class="t">${brl(c.total)}</span>
     </button>`;
   }).join('') || '<div class="mut">Sem gastos em cartão neste mês.</div>';
