@@ -257,7 +257,7 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
 .rosca svg .seg-r:hover{opacity:1}
 #tbody tr[data-id]{cursor:pointer;user-select:none}
 /* (vindo da versão do GitHub) logos, botão atualizar, KPIs clicáveis */
-.kpi.k-in:not([style]),.kpi.k-out{cursor:pointer}.kpi.k-in:not([style]):hover,.kpi.k-out:hover{filter:brightness(1.15)}
+.kpi.k-in:not([style]),.kpi.k-out,.kpi.k-warn{cursor:pointer}.kpi.k-in:not([style]):hover,.kpi.k-out:hover,.kpi.k-warn:hover{filter:brightness(1.15)}
 .pc{border-color:color-mix(in srgb,var(--c) 25%,transparent);box-shadow:0 0 18px -8px color-mix(in srgb,var(--c) 70%,transparent)}
 .pc:hover{box-shadow:0 0 24px -6px color-mix(in srgb,var(--c) 85%,transparent)}
 .pc.pj{--c:#ffffff}
@@ -1745,6 +1745,7 @@ $('#selLimpar').onclick = () => { selLanc.clear(); render(); };
 function irTipo(t) { fTipo = t; setSeg($('#segTipo'), t); fConta = null; fCat = null; busca = ''; $('#busca').value = ''; render(); irPara('lanc'); }
 document.querySelector('.kpi.k-in').onclick = () => irTipo('entrada');
 document.querySelector('.kpi.k-out').onclick = () => irTipo('saida');
+document.querySelector('.kpi.k-warn').onclick = () => irTipo('aberto');
 $('#bAtualizar').onclick = () => location.reload();
 function irPara(a) {
   aba = a;
