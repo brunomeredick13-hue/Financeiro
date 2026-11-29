@@ -130,6 +130,7 @@ td{padding:13px 12px;border-top:1px solid #33284A}
 thead th{border-bottom:2px solid #333A47;background:rgba(255,255,255,.02)}
 td.c-desc{font-size:15.5px;font-weight:600;color:#F3F4F6;width:32%}
 tbody tr:hover{background:linear-gradient(90deg,#241C33,transparent)}
+#tbody tr{cursor:pointer;user-select:none}
 .c-sub{display:none}
 .tag{padding:3px 8px;border-radius:6px;background:#2A2236;font-size:12px;white-space:nowrap}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
@@ -1137,6 +1138,12 @@ $('#mesAnt').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() 
 $('#mesProx').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); carregarMes(); };
 
 /* ---------- AÇÕES NA TABELA ---------- */
+// dois cliques na linha abre a edição
+$('#tbody').addEventListener('dblclick', e => {
+  if (e.target.closest('button')) return;
+  const b = e.target.closest('tr')?.querySelector('[data-edit]');
+  if (b) abrirForm(lancs.find(x => x.id == b.dataset.edit));
+});
 $('#tbody').addEventListener('click', async e => {
   const st = e.target.closest('[data-st]');
   if (st) {
