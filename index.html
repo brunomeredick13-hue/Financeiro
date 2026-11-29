@@ -627,7 +627,7 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
     <label class="fl">Valor <span id="lblParc"></span>
       <input id="fValor" class="big" inputmode="decimal" placeholder="0,00">
     </label>
-    <label class="fl" id="wrapDesc">Descrição<input id="fDesc" placeholder="Ex.: Mercado"></label>
+    <label class="fl" id="wrapDesc">Descrição<input id="fDesc" placeholder="Opcional — ex.: Mercado"></label>
     <div><div class="lab" id="labConta">Conta</div><div class="chips" id="fContas"></div></div>
     <label class="fl hidden" id="wrapDest">Para a conta
       <select id="fDest"></select>
@@ -809,7 +809,9 @@ const eSemReg = c => !!c && String(c.nome || '').trim().toLowerCase() === 'sem r
 const eTransf = l =>l.tipo === 'saida' && !!l.conta_destino_id;
 const catEstorno = l => /^estorno/i.test(String(l.categorias?.nome || '').normalize('NFD').replace(/[̀-ͯ]/g, ''));
 // saída na categoria Estorno = dinheiro que saiu mas vai voltar: não é gasto
-const eGasto = l => l.tipo === 'saida' && !l.conta_destino_id && !catEstorno(l);
+// "Saída não identificada": só ajusta o saldo da conta; não conta como gasto, a pagar nem meta
+const catNaoIdent = l => /^saida nao identificada/i.test(String(l.categorias?.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+const eGasto = l => l.tipo === 'saida' && !l.conta_destino_id && !catEstorno(l) && !catNaoIdent(l);
 const eEstorno = l => l.tipo === 'entrada' && catEstorno(l);
 // rendimento (de investimento) entra no saldo da conta, mas não conta como recebimento
 const eRendimento = l => l.tipo === 'entrada' && /^rendimento/i.test(String(l.categorias?.nome || ''));
@@ -1322,7 +1324,7 @@ const nomeComTipo = c => contas.filter(x => x.nome === c.nome).length > 1 ? `${c
 /* ---------- A PAGAR (usado no card "Falta pagar" e na lista "A pagar") ---------- */
 // cartão: uma linha por fatura = compras não pagas − compras de Estorno − adiantamentos/abatimentos (pagos ou pendentes)
 function calcAPagar(base) {
-  const abertas = base.filter(l => l.tipo === 'saida' && l.status !== 'pago').sort((a, b) => a.data.localeCompare(b.data));
+  const abertas = base.filter(l => l.tipo === 'saida' && l.status !== 'pago' && !catNaoIdent(l)).sort((a, b) => a.data.localeCompare(b.data));
   const ehCartaoAP = l => contas.find(c => c.id == l.conta_id)?.tipo === 'cartao';
   const faturas = {};
   abertas.filter(l => ehCartaoAP(l) && Number(l.valor) > 0).forEach(l => { (faturas[l.conta_id] = faturas[l.conta_id] || []).push(l); });
@@ -1352,7 +1354,7 @@ function render() {
   $('#kPago').textContent = brl(soma(sai.filter(l => l.status === 'pago')) - est);
   $('#kPagoL').textContent = 'Pago';
   // metas contam também as transferências (ex.: aplicar no CDB conta para a meta de Investimento)
-  const restMeta = metasRestantes(base.filter(l => l.tipo === 'saida' && !catEstorno(l)));
+  const restMeta = metasRestantes(base.filter(l => l.tipo === 'saida' && !catEstorno(l) && !catNaoIdent(l)));
   // falta pagar = só gastos lançados e ainda não pagos (metas não são contas a pagar)
   // mesmo cálculo da lista "A pagar" (fatura do cartão já descontada de adiantamentos e estornos)
   const ap = calcAPagar(base);
@@ -1365,7 +1367,7 @@ function render() {
   $('#kResL').textContent = restMeta ? 'Resultado previsto · metas −' + brl(restMeta) : 'Resultado previsto do mês';
   const correntes = saldosContas().filter(x => x.c.tipo !== 'investimento');
   const ant = correntes.reduce((t, x) => t + x.ant, 0);
-  const restMetaTodos = fPF === 'PJ' ? metasRestantes(lancs.filter(l => l.tipo === 'saida' && !catEstorno(l))) : restMeta;
+  const restMetaTodos = fPF === 'PJ' ? metasRestantes(lancs.filter(l => l.tipo === 'saida' && !catEstorno(l) && !catNaoIdent(l))) : restMeta;
   const saldo = correntes.reduce((t, x) => t + x.prev, 0) - restMetaTodos;
   $('#kSaldo').textContent = brl(saldo);
   $('#kSaldo').style.color = saldo >= 0 ? '#C4B5FD' : 'var(--out)';
@@ -1448,7 +1450,7 @@ function renderPainel(base, ent, sai) {
   sai.forEach(l => { const n = l.categorias?.nome || 'Sem categoria'; porCat[n] = (porCat[n] || 0) + Number(l.valor); });
   // para as metas, as transferências contam (não entram no valor da categoria)
   const porMeta = {};
-  base.filter(l => l.tipo === 'saida' && !catEstorno(l)).forEach(l => { const n = l.categorias?.nome || 'Sem categoria'; porMeta[n] = (porMeta[n] || 0) + Number(l.valor); });
+  base.filter(l => l.tipo === 'saida' && !catEstorno(l) && !catNaoIdent(l)).forEach(l => { const n = l.categorias?.nome || 'Sem categoria'; porMeta[n] = (porMeta[n] || 0) + Number(l.valor); });
   cats.filter(c => c.tipo === 'saida').forEach(c => { if (metaDe(c.nome) && !(c.nome in porCat)) porCat[c.nome] = 0; });
   const ordem = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
   const totSai = soma(sai) || 1;
@@ -1990,7 +1992,8 @@ $('#bSalvar').onclick = async () => {
   if (ehAdiant && valor) valor = -Math.abs(valor);
   if (ehTransf && !form.dest) return $('#fMsg').textContent = 'Escolha a conta de destino.';
   // transferência não precisa de descrição: grava "Transferência" se ficar vazia
-  const descricao = $('#fDesc').value.trim() || (ehTransf ? 'Transferência' : '');
+  // descrição é opcional: se ficar vazia, usa o nome da categoria (ou "Transferência")
+  const descricao = $('#fDesc').value.trim() || (ehTransf ? 'Transferência' : (cats.find(c => c.id === form.categoria_id)?.nome || 'Sem descrição'));
   const data = $('#fData').value;
   const msg = t => $('#fMsg').textContent = t;
   // negativo é permitido (abatimento/desconto); zero ou vazio não
