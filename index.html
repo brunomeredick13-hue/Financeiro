@@ -692,7 +692,7 @@ $('#bConectar').onclick = async () => {
     if (typeof PC !== 'function') throw new Error('widget da Pluggy indisponível');
     const { token } = await chamaPluggy('token');
     const w = new PC({
-      connectToken: token, connectorIds: [200], selectedConnectorId: 200, theme: 'dark',
+      connectToken: token, theme: 'dark',
       onSuccess: async data => {
         msg('Banco conectado. Salvando...');
         try { await chamaPluggy('salvar', { itemId: data.item.id }); msg('Conectado! Agora escolha abaixo em qual conta cada uma entra.'); renderBancos(); }
