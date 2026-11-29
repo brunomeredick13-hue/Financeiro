@@ -23,17 +23,29 @@ async function getChaves() {
 let apiKey = '';
 async function pluggy(path: string, init: RequestInit = {}) {
   if (!apiKey) {
+    // reaproveita a chave de acesso guardada (vale ~2h) para evitar o /auth
+    const { data: c } = await sb.from('pluggy_cache').select('api_key, expira').eq('id', 1).maybeSingle();
+    if (c?.api_key && new Date(c.expira) > new Date()) apiKey = c.api_key;
+  }
+  if (!apiKey) {
     const k = await getChaves();
     let ultimo = '';
-    for (let i = 0; i < 4 && !apiKey; i++) {
-      if (i) await new Promise((ok) => setTimeout(ok, 800 * i));
-      const r = await fetch(API + '/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'financeiro/1.0' }, body: JSON.stringify({ clientId: k.id, clientSecret: k.secret }) });
-      const t = await r.text();
-      if (r.ok) apiKey = JSON.parse(t).apiKey; else ultimo = r.status + ' ' + t.slice(0, 150);
+    for (let i = 0; i < 6 && !apiKey; i++) {
+      if (i) await new Promise((ok) => setTimeout(ok, 1500 * i));
+      try {
+        const r = await fetch(API + '/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'financeiro/1.0' }, body: JSON.stringify({ clientId: k.id, clientSecret: k.secret }) });
+        const t = await r.text();
+        if (r.ok) apiKey = JSON.parse(t).apiKey; else ultimo = String(r.status);
+      } catch (e) { ultimo = String(e); }
     }
-    if (!apiKey) throw new Error('auth Pluggy: ' + ultimo);
+    if (!apiKey) throw new Error('a Pluggy está instável agora (erro ' + ultimo + '). Tente de novo em alguns minutos.');
+    await sb.from('pluggy_cache').upsert({ id: 1, api_key: apiKey, expira: new Date(Date.now() + 100 * 60e3).toISOString() });
   }
   const r = await fetch(API + path, { ...init, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'financeiro/1.0', 'X-API-KEY': apiKey, ...(init.headers || {}) } });
+  if ((r.status === 401 || r.status === 403) && !(init.headers as Record<string, string> | undefined)?.['x-retry']) {
+    apiKey = ''; await sb.from('pluggy_cache').delete().eq('id', 1);
+    return pluggy(path, { ...init, headers: { ...(init.headers || {}), 'x-retry': '1' } });
+  }
   const t = await r.text();
   if (!r.ok) throw new Error(`Pluggy ${path}: ${r.status} ${t.slice(0, 200)}`);
   return t ? JSON.parse(t) : {};

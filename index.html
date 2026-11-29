@@ -64,13 +64,19 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .pc .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 28%,transparent);color:color-mix(in srgb,var(--c) 80%,#fff)}
 .pc .t{font-size:21px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
 .pc .s{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
-.pc{flex-direction:row;align-items:center;gap:12px}
-.pc .ic{flex:none;width:36px;height:36px;border-radius:10px}
+.pc{flex-direction:row;align-items:center;gap:14px;padding:16px 18px;border-color:color-mix(in srgb,var(--c) 25%,transparent);box-shadow:0 0 18px -8px color-mix(in srgb,var(--c) 70%,transparent)}
+.pc:hover{box-shadow:0 0 24px -6px color-mix(in srgb,var(--c) 85%,transparent)}
+.pc .ic{flex:none;width:46px;height:46px;border-radius:13px;box-shadow:0 0 14px -2px color-mix(in srgb,var(--c) 75%,transparent)}
+.pc .t{font-size:23px;white-space:nowrap}
+.pc.pj{--c:#ffffff}
+#abaLanc th[data-ord]{cursor:pointer;user-select:none}
+#abaLanc th[data-ord]:hover{color:var(--txt)}
+#abaLanc th[data-ord]::after{content:attr(data-seta)}
 .pc.pj .ic{background:rgba(255,255,255,.08);color:#E5E7EB}
 .pc .ic.lgo{background:none;overflow:hidden}
-.pc .ic.lgo img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.pc .ic.lgo img{width:100%;height:100%;object-fit:cover;border-radius:inherit;image-rendering:auto;transform:translateZ(0)}
 .pc.pj .ic.lgo img{filter:grayscale(1) brightness(1.35);opacity:.85}
-.porconta{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.porconta{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .rf{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--mut);opacity:.55;display:grid;place-items:center}
 .rf:hover{opacity:1;background:var(--card)}
 .pgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;align-items:start}
@@ -253,10 +259,10 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
   .gh{margin-bottom:8px}
   .gh b{font-size:14px}
   .porconta{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .pc{padding:10px}
+  .pc{padding:12px;gap:10px}
   .pc .n{font-size:12px}
-  .pc .ic{width:30px;height:30px;border-radius:9px}
-  .pc .t{font-size:16px}
+  .pc .ic{width:36px;height:36px;border-radius:10px}
+  .pc .t{font-size:clamp(14px,4.2vw,18px)}
   .pc .s{font-size:11px}
   .cb{padding:6px 4px;font-size:13px}
   .cb .vv{font-size:13px}
@@ -364,7 +370,7 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
       <div class="row">
         <select class="f" id="selConta" aria-label="Filtrar por conta"></select>
         <select class="f" id="selCat" aria-label="Filtrar por categoria"></select>
-        <input class="f" id="busca" type="search" placeholder="Buscar descrição...">
+        <input class="f" id="busca" type="search" placeholder="Buscar (descrição, valor, conta, data...)">
         <button class="btn" id="bGerar">Gerar fixos do mês</button>
       </div>
     </div>
@@ -372,8 +378,8 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
     <div class="tbl">
       <table>
         <thead><tr>
-          <th>Dia</th><th>Descrição</th><th class="c-sub"></th><th>Conta</th><th>Categoria</th>
-          <th>Parcela</th><th>PF/PJ</th><th class="r">Valor</th><th>Status</th><th></th>
+          <th data-ord="data">Dia</th><th data-ord="descricao">Descrição</th><th class="c-sub"></th><th data-ord="conta">Conta</th><th data-ord="cat">Categoria</th>
+          <th data-ord="parc">Parcela</th><th data-ord="pf_pj">PF/PJ</th><th class="r" data-ord="valor">Valor</th><th data-ord="status">Status</th><th></th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -527,6 +533,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 let prox = [], contas = [], cats = [], lancs = [], hist = [], recs = [], metas = [], antes = [], perfil = {}, fotoNova;
 let mes = inicioMes(new Date());
+let ordem = { col: null, dir: 1 };
 let aba = 'painel', fPF = 'todos', fTipo = 'todos', busca = '', fCat = null, fConta = null;
 let editId = null, form = {}, pag = {};
 
@@ -564,7 +571,7 @@ const IC = {
   lixo: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>'
 };
 const icone = e => e.logo
-  ? `<span class="ic lgo"><img src="https://www.google.com/s2/favicons?domain=${e.logo}&sz=64" alt="" onerror="this.parentNode.classList.remove('lgo');this.outerHTML=SVG(IC.carteira,18)"></span>`
+  ? `<span class="ic lgo"><img src="https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${e.logo}&size=256" alt="" decoding="async" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://www.google.com/s2/favicons?domain=${e.logo}&sz=128'}else{this.parentNode.classList.remove('lgo');this.outerHTML=SVG(IC.carteira,20)}"></span>`
   : `<span class="ic">${SVG(e.ic, 18)}</span>`;
 function estiloConta(id) {
   const c = contas.find(x => x.id == id) || {};
@@ -1059,7 +1066,30 @@ function renderLanc(base) {
   if (fCat) lista = lista.filter(l => (l.categorias?.nome || 'Sem categoria') === fCat);
   if (fTipo === 'saida' || fTipo === 'entrada') lista = lista.filter(l => l.tipo === fTipo);
   if (fTipo === 'aberto') lista = lista.filter(l => l.status !== 'pago');
-  if (busca) lista = lista.filter(l => l.descricao.toLowerCase().includes(busca));
+  if (busca) {
+    // busca em tudo: descrição, conta, categoria, valor, data, status, PF/PJ, parcela
+    const q = busca.replace(/r\$\s*/g, '').trim();
+    const qNum = parseValor(q);
+    lista = lista.filter(l => {
+      const v = Math.abs(Number(l.valor));
+      const txt = [l.descricao, l.contas?.nome, l.categorias?.nome || 'sem categoria', l.status, l.pf_pj, l.tipo,
+        l.data.split('-').reverse().join('/'), l.total_parcelas ? `${l.parcela}/${l.total_parcelas}` : '',
+        v.toLocaleString('pt-BR', { minimumFractionDigits: 2 }), v.toFixed(2), String(v)].join(' ').toLowerCase();
+      return txt.includes(q) || (!isNaN(qNum) && /^[\d.,-]+$/.test(q) && Math.abs(v - Math.abs(qNum)) < 0.005);
+    });
+  }
+  // ordenação por coluna
+  if (ordem.col) {
+    const k = {
+      data: l => l.data, descricao: l => l.descricao.toLowerCase(), conta: l => (l.contas?.nome || '').toLowerCase(),
+      cat: l => (l.categorias?.nome || '').toLowerCase(), parc: l => l.total_parcelas ? l.parcela / l.total_parcelas : -1,
+      pf_pj: l => l.pf_pj, valor: l => (l.tipo === 'entrada' ? 1 : -1) * Math.abs(Number(l.valor)), status: l => l.status
+    }[ordem.col];
+    lista = [...lista].sort((a, b) => { const x = k(a), y = k(b); return (x < y ? -1 : x > y ? 1 : 0) * ordem.dir; });
+  }
+  document.querySelectorAll('#abaLanc th[data-ord]').forEach(th => {
+    th.dataset.seta = ordem.col === th.dataset.ord ? (ordem.dir > 0 ? ' ▲' : ' ▼') : '';
+  });
 
   // chips de filtros ativos
   const chips = [];
@@ -1133,6 +1163,12 @@ $('#selConta').onchange = e => { fConta = e.target.value || null; render(); };
 $('#selCat').onchange = e => { fCat = e.target.value || null; render(); };
 seg($('#segPF'), v => { fPF = v; render(); });
 seg($('#segTipo'), v => { fTipo = v; render(); });
+document.querySelector('#abaLanc thead').addEventListener('click', e => {
+  const th = e.target.closest('th[data-ord]'); if (!th) return;
+  const c = th.dataset.ord;
+  if (ordem.col === c) { if (ordem.dir === 1) ordem.dir = -1; else ordem = { col: null, dir: 1 }; } else ordem = { col: c, dir: 1 };
+  render();
+});
 $('#busca').oninput = e => { busca = e.target.value.trim().toLowerCase(); render(); };
 $('#mesAnt').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); carregarMes(); };
 $('#mesProx').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); carregarMes(); };
