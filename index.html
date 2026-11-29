@@ -208,6 +208,10 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
 .lab{color:var(--mut);font-size:13px;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:#D5D9E0}
+.chips button.cc{display:inline-flex;align-items:center;gap:7px}
+.chips button.cc svg{opacity:.7;flex:none}
+.chips button.cc small{font-size:10.5px;padding:1px 6px;border-radius:999px;background:#2A2236;color:var(--mut);font-weight:600}
+.chips button.cc.on small{background:#3B2A5C;color:#DDD0FF}
 .chips button.on{border-color:var(--acc);background:#2C1D4A;color:var(--txt);font-weight:600}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .msg{color:var(--warn);font-size:13px;min-height:18px}
@@ -919,7 +923,7 @@ function linhaConta(c) {
     <td><input class="f" data-k="nome" value="${esc(c.nome || '')}" placeholder="+ Nova conta (opcional)" style="width:100%;min-width:180px"></td>
     <td><select class="f" data-k="tipo">${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${(c.tipo || 'corrente') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
     <td><input class="f" data-k="saldo_inicial" inputmode="decimal" value="${Number(c.saldo_inicial || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}" style="width:130px;text-align:right"></td>
-    <td><select class="f" data-k="conta_pagamento_id"><option value="">—</option>${contas.filter(x => temSaldo(x) && x.id !== c.id).map(x => `<option value="${x.id}" ${c.conta_pagamento_id == x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></td>
+    <td><select class="f" data-k="conta_pagamento_id"><option value="">—</option>${contas.filter(x => temSaldo(x) && x.id !== c.id).map(x => `<option value="${x.id}" ${c.conta_pagamento_id == x.id ? 'selected' : ''}>${esc(nomeComTipo(x))}</option>`).join('')}</select></td>
     <td>${novo ? '' : `<input type="checkbox" data-k="ativa" ${c.ativa ? 'checked' : ''} style="width:20px;height:20px" aria-label="Conta ativa">`}</td>
   </tr>`;
 }
@@ -947,7 +951,7 @@ async function renderBancos() {
     sb.from('pluggy_contas').select('*').order('created_at')
   ]);
   if (!itens || !itens.length) { $('#bancosLista').textContent = 'Nenhum banco conectado.'; return; }
-  const opts = sel => '<option value="">— não importar —</option>' + contas.filter(c => c.ativa).map(c => `<option value="${c.id}" ${sel == c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+  const opts = sel => '<option value="">— não importar —</option>' + contas.filter(c => c.ativa).map(c => `<option value="${c.id}" ${sel == c.id ? 'selected' : ''}>${esc(nomeComTipo(c))}</option>`).join('');
   $('#bancosLista').innerHTML = itens.map(it => `
     <div style="padding:8px 0;border-top:1px solid #33284A">
       <div style="color:var(--txt);font-weight:600">${esc(it.nome)} <span class="mut" style="font-weight:400;font-size:12px">· última busca: ${it.ultima_sync ? new Date(it.ultima_sync).toLocaleString('pt-BR') : 'nunca'}</span></div>
@@ -1300,6 +1304,21 @@ async function carregarMes() {
   render();
 }
 
+/* ---------- identificação da conta (nome + tipo) ---------- */
+const TIPO_CURTO = { corrente: 'Conta', cartao: 'Cartão', investimento: 'Invest.', dinheiro: 'Dinheiro', outro: 'Outro' };
+const IC_TIPO = {
+  corrente: '<path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11"/>',
+  cartao: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  investimento: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  dinheiro: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  outro: '<circle cx="12" cy="12" r="9"/>'
+};
+function chipConta(c, on) {
+  return `<button data-id="${c.id}" class="cc ${on ? 'on' : ''}" title="${esc(c.nome)} · ${TIPO_CURTO[c.tipo] || c.tipo}">${SVG(IC_TIPO[c.tipo] || IC_TIPO.outro, 14)}${esc(c.nome)}<small>${TIPO_CURTO[c.tipo] || ''}</small></button>`;
+}
+// nome com o tipo quando existir outra conta com o mesmo nome
+const nomeComTipo = c => contas.filter(x => x.nome === c.nome).length > 1 ? `${c.nome} (${TIPO_CURTO[c.tipo] || c.tipo})` : c.nome;
+
 /* ---------- A PAGAR (usado no card "Falta pagar" e na lista "A pagar") ---------- */
 // cartão: uma linha por fatura = compras não pagas − compras de Estorno − adiantamentos/abatimentos (pagos ou pendentes)
 function calcAPagar(base) {
@@ -1494,7 +1513,7 @@ function renderPainel(base, ent, sai) {
 function renderLanc(base) {
   // selects de filtro
   $('#selConta').innerHTML = '<option value="">Todas as contas</option>' +
-    contas.map(c => `<option value="${c.id}" ${fConta == c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+    contas.map(c => `<option value="${c.id}" ${fConta == c.id ? 'selected' : ''}>${esc(nomeComTipo(c))}</option>`).join('');
   $('#selCat').innerHTML = '<option value="">Todas as categorias</option>' +
     cats.map(c => `<option value="${esc(c.nome)}" ${fCat === c.nome ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
 
@@ -1888,7 +1907,7 @@ $('#tbodyFixos').addEventListener('click', async e => {
 /* ---------- FORMULÁRIO LANÇAMENTO ---------- */
 function renderChips() {
   $('#fContas').innerHTML = contas.filter(c => c.ativa && !eSemReg(c)).map(c =>
-    `<button data-id="${c.id}" class="${c.id === form.conta_id ? 'on' : ''}">${esc(c.nome)}</button>`).join('');
+    chipConta(c, c.id === form.conta_id)).join('');
   $('#fCats').innerHTML = cats.filter(c => c.tipo === form.tipo || c.tipo === 'ambos' || catEstorno({ categorias: c })).map(c =>
     `<button data-id="${c.id}" class="${c.id === form.categoria_id ? 'on' : ''}">${esc(c.nome)}</button>`).join('');
   $('#wrapDest').classList.toggle('hidden', !form.transf);
@@ -1896,7 +1915,7 @@ function renderChips() {
   $('#wrapFat').classList.toggle('hidden', !ehCartao());
   $('#fDest').innerHTML = '<option value="">— escolha a conta de destino —</option>' +
     contas.filter(c => c.ativa && temSaldo(c) && c.id !== form.conta_id)
-      .map(c => `<option value="${c.id}" ${c.id == form.dest ? 'selected' : ''}>${esc(c.nome)}</option>`).join('') +
+      .map(c => `<option value="${c.id}" ${c.id == form.dest ? 'selected' : ''}>${esc(nomeComTipo(c))}</option>`).join('') +
     contas.filter(c => eSemReg(c))
       .map(c => `<option value="${c.id}" ${c.id == form.dest ? 'selected' : ''}>Sem registro — só sai da conta</option>`).join('');
   // transferência não tem categoria nem descrição
@@ -2294,7 +2313,7 @@ $('#ntTabWrap').addEventListener('click', e => {
 /* ---------- PAGAR ---------- */
 function renderPagChips() {
   $('#pContas').innerHTML = contas.filter(c => c.ativa && !eSemReg(c)).map(c =>
-    `<button data-id="${c.id}" class="${c.id === pag.conta_id ? 'on' : ''}">${esc(c.nome)}</button>`).join('');
+    chipConta(c, c.id === pag.conta_id)).join('');
   $('#pCats').innerHTML = cats.filter(c => c.tipo === (pag.tipo || 'saida') || c.tipo === 'ambos' || catEstorno({ categorias: c })).map(c =>
     `<button data-id="${c.id}" class="${c.id === pag.categoria_id ? 'on' : ''}">${esc(c.nome)}</button>`).join('');
 }
