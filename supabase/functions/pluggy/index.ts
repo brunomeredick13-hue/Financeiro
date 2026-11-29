@@ -24,11 +24,16 @@ let apiKey = '';
 async function pluggy(path: string, init: RequestInit = {}) {
   if (!apiKey) {
     const k = await getChaves();
-    const r = await fetch(API + '/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: k.id, clientSecret: k.secret }) });
-    if (!r.ok) throw new Error('auth Pluggy: ' + r.status);
-    apiKey = (await r.json()).apiKey;
+    let ultimo = '';
+    for (let i = 0; i < 4 && !apiKey; i++) {
+      if (i) await new Promise((ok) => setTimeout(ok, 800 * i));
+      const r = await fetch(API + '/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'financeiro/1.0' }, body: JSON.stringify({ clientId: k.id, clientSecret: k.secret }) });
+      const t = await r.text();
+      if (r.ok) apiKey = JSON.parse(t).apiKey; else ultimo = r.status + ' ' + t.slice(0, 150);
+    }
+    if (!apiKey) throw new Error('auth Pluggy: ' + ultimo);
   }
-  const r = await fetch(API + path, { ...init, headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey, ...(init.headers || {}) } });
+  const r = await fetch(API + path, { ...init, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'financeiro/1.0', 'X-API-KEY': apiKey, ...(init.headers || {}) } });
   const t = await r.text();
   if (!r.ok) throw new Error(`Pluggy ${path}: ${r.status} ${t.slice(0, 200)}`);
   return t ? JSON.parse(t) : {};
@@ -107,6 +112,7 @@ Deno.serve(async (req) => {
     const cron = req.headers.get('x-cron-key');
     if (cron) {
       if (cron !== (await getChaves()).cron) return json({ erro: 'não autorizado' }, 401);
+      if (acao === 'ping') { await pluggy('/connectors/200'); return json({ ok: true }); }
       const { data: itens } = await sb.from('pluggy_items').select('item_id, user_id, created_at');
       const out = [];
       for (const it of itens || []) { try { out.push(await sincronizarItem(it)); } catch (e) { out.push({ item: it.item_id, erro: String(e) }); } }

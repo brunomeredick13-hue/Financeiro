@@ -1256,10 +1256,10 @@ $('#bSalvar').onclick = async () => {
   const descricao = $('#fDesc').value.trim();
   const data = $('#fData').value;
   const msg = t => $('#fMsg').textContent = t;
-  if (!(valor > 0)) return msg('Informe o valor.');
+  if (!valor || isNaN(valor)) return msg('Informe o valor.');
   if (!descricao) return msg('Informe a descrição.');
   if (!form.conta_id) return msg('Escolha a conta.');
-  if (!form.categoria_id) return msg('Escolha a categoria.');
+  if (!form.categoria_id && !editId) return msg('Escolha a categoria.');
   if (!data) return msg('Informe a data.');
 
   const d = new Date(data + 'T12:00:00');
