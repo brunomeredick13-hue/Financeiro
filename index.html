@@ -685,7 +685,7 @@ $('#bConectar').onclick = async () => {
   const msg = t => $('#bcMsg').textContent = t;
   try {
     msg('Abrindo conexão...');
-    if (!window.PluggyConnect) await carregaScript('https://cdn.pluggy.ai/pluggy-connect/v2.14.2/pluggy-connect.js');
+    if (!window.PluggyConnect) await carregaScript('https://cdn.pluggy.ai/pluggy-connect/latest/pluggy-connect.js');
     const PC = window.PluggyConnect?.PluggyConnect || window.PluggyConnect?.default || window.PluggyConnect;
     if (typeof PC !== 'function') throw new Error('widget da Pluggy indisponível');
     const { token } = await chamaPluggy('token');
