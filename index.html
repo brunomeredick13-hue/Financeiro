@@ -1109,7 +1109,7 @@ function renderLanc(base) {
       cat: l => (l.categorias?.nome || '').toLowerCase(), parc: l => l.total_parcelas ? l.parcela / l.total_parcelas : -1,
       pf_pj: l => l.pf_pj, valor: l => (l.tipo === 'entrada' ? 1 : -1) * Math.abs(Number(l.valor)), status: l => l.status
     }[ordem.col];
-    lista = [...lista].sort((a, b) => { const x = k(a), y = k(b); return (x < y ? -1 : x > y ? 1 : 0) * ordem.dir; });
+    lista = [...lista].sort((a, b) => { const x = k(a), y = k(b); return ((x < y ? -1 : x > y ? 1 : 0) || (a.data < b.data ? -1 : a.data > b.data ? 1 : a.id - b.id)) * ordem.dir; });
   }
   document.querySelectorAll('#abaLanc th[data-ord]').forEach(th => {
     th.dataset.seta = ordem.col === th.dataset.ord ? (ordem.dir > 0 ? ' ▲' : ' ▼') : '';
@@ -1134,7 +1134,7 @@ function renderLanc(base) {
     const stTxt = { pago: 'Pago', pendente: 'Pendente', previsto: 'Previsto' }[l.status];
     const cor = estiloConta(l.conta_id).cor;
     return `<tr>
-      <td class="mut">${l.data.slice(8, 10)}</td>
+      <td class="mut" style="white-space:nowrap">${l.data.slice(8, 10)}/${l.data.slice(5, 7)}</td>
       <td class="c-desc">${esc(l.descricao)}</td>
       <td class="c-sub">${l.data.slice(8, 10)}/${l.data.slice(5, 7)} · ${esc(conta)} · ${esc(cat)}${parc !== '—' ? ' · ' + parc : ''} · ${l.pf_pj}</td>
       <td><span class="dot" style="background:${cor};box-shadow:0 0 8px ${cor}"></span>${esc(conta)}${l.conta_destino_id ? ' <span class="mut">→ ' + esc(contas.find(c => c.id == l.conta_destino_id)?.nome) + '</span>' : ''}</td>
