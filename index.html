@@ -1419,17 +1419,23 @@ function renderPainel(base, ent, sai) {
   // a pagar
   // a pagar: gastos em aberto + transferências ainda não feitas (são tarefas, mas não gastos)
   const abertas = base.filter(l => l.tipo === 'saida' && l.status !== 'pago').sort((a, b) => a.data.localeCompare(b.data));
-  $('#apInfo').textContent = abertas.length ? `${abertas.length} · ${brl(soma(abertas))}` : '';
-  // cartão de crédito: uma linha por fatura, não cada compra
+  // cartão de crédito: uma linha por fatura, não cada compra.
+  // Falta pagar da fatura = compras não pagas − adiantamentos/abatimentos JÁ PAGOS (mesma regra do card do cartão);
+  // adiantamento ainda pendente não desconta (é só um pagamento planejado da mesma fatura)
   const ehCartaoAP = l => contas.find(c => c.id == l.conta_id)?.tipo === 'cartao';
   const faturas = {};
-  abertas.filter(ehCartaoAP).forEach(l => { (faturas[l.conta_id] = faturas[l.conta_id] || []).push(l); });
+  abertas.filter(l => ehCartaoAP(l) && Number(l.valor) > 0).forEach(l => { (faturas[l.conta_id] = faturas[l.conta_id] || []).push(l); });
+  const abatPago = cid => -soma(base.filter(l => l.conta_id == cid && l.tipo === 'saida' && !l.conta_destino_id && l.status === 'pago' && Number(l.valor) < 0));
+  const faltaFat = cid => Math.max(0, soma(faturas[cid]) - abatPago(cid));
   const avulsas = abertas.filter(l => !ehCartaoAP(l));
+  const totAP = Object.keys(faturas).reduce((t, cid) => t + faltaFat(cid), 0) + soma(avulsas);
+  const nAP = Object.values(faturas).reduce((t, ls) => t + ls.length, 0) + avulsas.length;
+  $('#apInfo').textContent = nAP ? `${nAP} · ${brl(totAP)}` : '';
   const linhasFat = Object.entries(faturas).map(([cid, ls]) => `
     <div class="ap">
-      <div class="d"><b>Fatura ${esc(contas.find(c => c.id == cid)?.nome)}</b><span>${ls.length} lançamento(s) · ${MESES[mes.getMonth()].toLowerCase()}</span></div>
+      <div class="d"><b>Fatura ${esc(contas.find(c => c.id == cid)?.nome)}</b><span>${ls.length} lançamento(s)${abatPago(cid) ? ' · adiantado ' + brl(abatPago(cid)) : ''} · ${MESES[mes.getMonth()].toLowerCase()}</span></div>
       <div class="row" style="flex-wrap:nowrap">
-        <span class="v">${brl(soma(ls))}</span>
+        <span class="v">${brl(faltaFat(cid))}</span>
         <button class="bpg" data-fat="${cid}">${SVG(IC.check, 14)}Pagar</button>
       </div>
     </div>`).join('');
