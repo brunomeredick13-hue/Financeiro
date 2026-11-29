@@ -1039,7 +1039,20 @@ function renderPainel(base, ent, sai) {
   // a pagar
   const abertas = sai.filter(l => l.status !== 'pago').sort((a, b) => a.data.localeCompare(b.data));
   $('#apInfo').textContent = abertas.length ? `${abertas.length} · ${brl(soma(abertas))}` : '';
-  $('#apLista').innerHTML = abertas.length ? abertas.map(l => `
+  // cartão de crédito: uma linha por fatura, não cada compra
+  const ehCartao = l => contas.find(c => c.id == l.conta_id)?.tipo === 'cartao';
+  const faturas = {};
+  abertas.filter(ehCartao).forEach(l => { (faturas[l.conta_id] = faturas[l.conta_id] || []).push(l); });
+  const avulsas = abertas.filter(l => !ehCartao(l));
+  const linhasFat = Object.entries(faturas).map(([cid, ls]) => `
+    <div class="ap">
+      <div class="d"><b>Fatura ${esc(contas.find(c => c.id == cid)?.nome)}</b><span>${ls.length} compra(s) · ${MESES[mes.getMonth()].toLowerCase()}</span></div>
+      <div class="row" style="flex-wrap:nowrap">
+        <span class="v">${brl(soma(ls))}</span>
+        <button class="bpg" data-fat="${cid}">${SVG(IC.check, 14)}Pagar</button>
+      </div>
+    </div>`).join('');
+  $('#apLista').innerHTML = abertas.length ? linhasFat + avulsas.map(l => `
     <div class="ap">
       <div class="d"><b>${esc(l.descricao)}</b><span>${l.data.slice(8, 10)}/${l.data.slice(5, 7)} · ${esc(l.categorias?.nome)} · ${esc(l.contas?.nome)}${l.status === 'previsto' ? ' · previsto' : ''}</span></div>
       <div class="row" style="flex-wrap:nowrap">
@@ -1414,7 +1427,16 @@ function renderPagChips() {
 }
 $('#pContas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pag.conta_id = +b.dataset.id; renderPagChips(); });
 $('#pCats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pag.categoria_id = +b.dataset.id; renderPagChips(); });
-$('#apLista').addEventListener('click', e => {
+$('#apLista').addEventListener('click', async e => {
+  const f = e.target.closest('[data-fat]');
+  if (f) {
+    const ids = lancs.filter(l => l.conta_id == f.dataset.fat && l.tipo === 'saida' && l.status !== 'pago' && (fPF === 'todos' || l.pf_pj === fPF)).map(l => l.id);
+    const nome = contas.find(c => c.id == f.dataset.fat)?.nome;
+    if (!ids.length || !confirm(`Marcar a fatura ${nome} (${ids.length} compra(s)) como paga?`)) return;
+    const { error } = await sb.from('lancamentos').update({ status: 'pago' }).in('id', ids);
+    if (error) return alert('Erro: ' + error.message);
+    return carregarMes();
+  }
   const b = e.target.closest('[data-pag]'); if (!b) return;
   const l = lancs.find(x => x.id == b.dataset.pag);
   pag = { id: l.id, conta_id: l.conta_id, categoria_id: l.categoria_id };
