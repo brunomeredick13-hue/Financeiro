@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Financeiro</title>
+<title>Méri</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="apple-touch-icon" href="logo.svg">
+<meta name="theme-color" content="#100C18">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -267,6 +270,10 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
 .pc .ic.lgo{background:none;overflow:hidden;flex:none}
 .pc .ic.lgo img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .pc .n .ic.lgo[data-pj],.pc.pj .ic.lgo img{filter:grayscale(1) invert(1) brightness(1.3) contrast(1.15)}
+.marca{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px;letter-spacing:.01em;margin-left:4px;padding-right:12px;border-right:1px solid var(--line);filter:drop-shadow(0 0 10px #8B5CF655)}
+.marca svg{flex:none}
+.marca + .perfil{margin-right:auto}
+@media(max-width:760px){.marca span{display:none}.marca svg{width:30px;height:30px}}
 .rf{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--mut);opacity:.55;display:grid;place-items:center}
 .rf:hover{opacity:1;background:var(--card)}
 /* celular compacto */
@@ -405,7 +412,7 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
 
 <!-- LOGIN -->
 <div id="telaLogin" class="login hidden">
-  <h1><span class="lg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>Financeiro</h1>
+  <h1><svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="gL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A78BFA"/><stop offset="1" stop-color="#6D28D9"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#gL)"/><rect x="15" y="36" width="8" height="14" rx="2.5" fill="#fff" opacity=".55"/><rect x="28" y="28" width="8" height="22" rx="2.5" fill="#fff" opacity=".8"/><rect x="41" y="18" width="8" height="32" rx="2.5" fill="#fff"/><path d="M14 30 L27 21 L35 25 L50 12" fill="none" stroke="#00E676" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="12" r="3.5" fill="#00E676"/></svg>Méri</h1>
   <input id="lEmail" type="email" placeholder="E-mail" autocomplete="email">
   <input id="lSenha" type="password" placeholder="Senha (mín. 6 caracteres)" autocomplete="current-password">
   <button class="btn pri" id="bEntrar">Entrar</button>
@@ -436,6 +443,7 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
 <div id="telaApp" class="wrap hidden">
   <div class="topo" id="topo">
     <header>
+      <div class="marca" title="Méri"><svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="gH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A78BFA"/><stop offset="1" stop-color="#6D28D9"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#gH)"/><rect x="15" y="36" width="8" height="14" rx="2.5" fill="#fff" opacity=".55"/><rect x="28" y="28" width="8" height="22" rx="2.5" fill="#fff" opacity=".8"/><rect x="41" y="18" width="8" height="32" rx="2.5" fill="#fff"/><path d="M14 30 L27 21 L35 25 L50 12" fill="none" stroke="#00E676" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="12" r="3.5" fill="#00E676"/></svg><span>Méri</span></div>
       <button class="perfil" id="bPerfil" title="Meu perfil">
         <span class="av" id="pfAv"></span>
         <span class="pinfo">
