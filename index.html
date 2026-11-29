@@ -1931,7 +1931,7 @@ function abrirForm(l) {
   form = l ? { tipo: l.tipo, conta_id: l.conta_id, categoria_id: l.categoria_id, pf_pj: l.pf_pj, dest: l.conta_destino_id, transf: l.tipo === 'saida' && !!l.conta_destino_id }
            : { tipo: 'saida', conta_id: (contas.find(c => c.ativa && c.tipo === 'corrente') || contas[0])?.id, categoria_id: null, pf_pj: 'PF', dest: null, transf: false };
   $('#mTitulo').textContent = l ? 'Editar lançamento' : 'Novo lançamento';
-  $('#fValor').value = l ? Number(l.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '';
+  $('#fValor').value = l ? (/^adiantamento/i.test(l.categorias?.nome || '') ? Math.abs(Number(l.valor)) : Number(l.valor)).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '';
   $('#fDesc').value = l ? l.descricao : '';
   $('#fEstDe').value = l?.estorno_de || '';
   $('#fData').value = l ? l.data : dataPadrao;
@@ -1952,8 +1952,11 @@ $('#bFechar').onclick = fecharForm;
 // clicar fora NÃO fecha (para não perder o que foi digitado) — só o ✕ fecha
 
 $('#bSalvar').onclick = async () => {
-  const valor = parseValor($('#fValor').value);
+  let valor = parseValor($('#fValor').value);
   const ehTransf = !!form.transf;
+  // categoria Adiantamento: sempre grava negativo (abate da fatura), mesmo digitando positivo
+  const ehAdiant = !ehTransf && form.tipo === 'saida' && /^adiantamento/i.test(cats.find(c => c.id === form.categoria_id)?.nome || '');
+  if (ehAdiant && valor) valor = -Math.abs(valor);
   if (ehTransf && !form.dest) return $('#fMsg').textContent = 'Escolha a conta de destino.';
   // transferência não precisa de descrição: grava "Transferência" se ficar vazia
   const descricao = $('#fDesc').value.trim() || (ehTransf ? 'Transferência' : '');
