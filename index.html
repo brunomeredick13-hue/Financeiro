@@ -836,8 +836,10 @@ const icone = e => e.logo
 function estiloConta(id) {
   const c = contas.find(x => x.id == id) || {};
   const n = (c.nome || '').toLowerCase();
-  if (n.includes('nubank') && n.includes('pj')) return { cor: '#E5E7EB', ic: IC.cartao, logo: 'nubank.com.br', pj: true };
-  if (n.includes('nubank')) return { cor: '#8A05BE', ic: IC.cartao, logo: 'nubank.com.br', inv: c.tipo === 'investimento' };
+  // Nubank: reconhece "nubank" ou a palavra "NU" (ex.: NU PF, NU PJ, NU CDB)
+  const ehNu = n.includes('nubank') || /(^|[^a-z])nu([^a-z]|$)/.test(n);
+  if (ehNu && /(^|[^a-z])pj([^a-z]|$)/.test(n)) return { cor: '#E5E7EB', ic: IC.cartao, logo: 'nubank.com.br', pj: true };
+  if (ehNu) return { cor: '#8A05BE', ic: IC.cartao, logo: 'nubank.com.br', inv: c.tipo === 'investimento' };
   if (n.includes('picpay')) return { cor: '#21C25E', ic: IC.carteira, logo: 'picpay.com' };
   if (n.includes('mercado pago')) return { cor: '#00B1EA', ic: IC.carteira, logo: 'mercadopago.com.br' };
   if (n.includes('inter')) return { cor: '#FF7A00', ic: IC.carteira, logo: 'inter.co' };
@@ -884,7 +886,9 @@ function saldosContas() {
     // (lançamentos direto na conta + compras de cartão pagas que saem desta conta)
     const real = Number(c.saldo_inicial || 0) + pagosTodos.reduce((t, l) => t + efeito(l, c.id), 0);
     return { c, ant, ent, sai, prev: ant + ent - sai, real, pIn, pOut };
-  }).sort((a, b) => (b.c.tipo === 'investimento') - (a.c.tipo === 'investimento') || a.c.nome.localeCompare(b.c.nome));
+  // ordem: investimentos primeiro, depois contas correntes, e as de dinheiro juntas no fim
+  }).sort((a, b) => { const r = c => c.tipo === 'investimento' ? 0 : c.tipo === 'dinheiro' ? 2 : 1;
+    return r(a.c) - r(b.c) || a.c.nome.localeCompare(b.c.nome); });
 }
 // quanto ainda falta gastar das metas (só no mês atual e futuros)
 function metasRestantes(sai) {
@@ -1007,7 +1011,9 @@ $('#bSalvarContas').onclick = async () => {
   const res = await Promise.all(ops);
   b.disabled = false;
   const erro = res.find(r => r.error);
-  if (erro) return msg('Erro: ' + erro.error.message);
+  if (erro) return msg(/duplicate key|contas_user_id_nome/i.test(erro.error.message)
+    ? 'Já existe uma conta com esse nome e o mesmo tipo. Nome repetido só pode com tipo diferente (ex.: um cartão e uma conta corrente).'
+    : 'Erro: ' + erro.error.message);
   await carregarBase();
   renderContasTab();
   carregarMes();
@@ -1529,6 +1535,20 @@ function renderLanc(base) {
   const real = lista.filter(l => !l._espelho);
   const tR = soma(real.filter(eRendimento));
   const tE = soma(real.filter(eReceita)), tS = soma(real.filter(eGasto)), tT = soma(lista.filter(l => eTransf(l) || l._espelho)) / (fConta ? 1 : 2), tEst = soma(real.filter(eEstorno)), tEstS = soma(real.filter(eEstornoSai));
+  // filtrando um CARTÃO: adiantamento/abatimento (saída negativa) vai em Entradas; a fatura inteira (todas as compras, inclusive estorno) em Saídas
+  const cartaoFiltro = fConta && contas.find(c => c.id == fConta)?.tipo === 'cartao';
+  if (cartaoFiltro) {
+    const saidasCard = real.filter(l => l.tipo === 'saida' && !l.conta_destino_id);
+    const adiant = -soma(saidasCard.filter(l => Number(l.valor) < 0));
+    const fatura = soma(saidasCard.filter(l => Number(l.valor) > 0));
+    const pagoFat = soma(saidasCard.filter(l => Number(l.valor) > 0 && l.status === 'pago'));
+    const falta = fatura - adiant - pagoFat;
+    $('#rodape').innerHTML = `<span class="mut">${lista.length} lançamento(s)</span>
+      <span class="mut">Entradas (adiantamento) <b class="in">${brl(adiant)}</b></span>
+      <span class="mut">Saídas (fatura total) <b class="out">${brl(fatura)}</b></span>${pagoFat ? `
+      <span class="mut">Já pago <b class="in">${brl(pagoFat)}</b></span>` : ''}
+      <span class="mut">Falta pagar da fatura <b style="color:var(--warn)">${brl(Math.max(0, falta))}</b></span>`;
+  } else
   $('#rodape').innerHTML = `<span class="mut">${lista.length} lançamento(s)</span>
     <span class="mut">Entradas <b class="in">${brl(tE)}</b></span>
     <span class="mut">Saídas <b class="out">${brl(tS)}</b></span>${tR ? `
