@@ -1679,7 +1679,7 @@ const COLS = [
   { k: 'valor', t: 'Valor', r: true, txt: l => { const vs = (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor); return (vs >= 0 ? '+ ' : '− ') + Math.abs(vs).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); }, ord: l => (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor) },
   { k: 'status', t: 'Status', txt: l => stNome(l.status), ord: l => l.status }
 ];
-let ordK = 'dia', ordDir = 1, colFil = {}, lancBase = [], filAberto = null;
+let ordK = 'dia', ordDir = -1, colFil = {}, lancBase = [], filAberto = null;
 function aplicaColFil(lista, menos) {
   return lista.filter(l => Object.entries(colFil).every(([k, s]) => k === menos || s.has(COLS.find(c => c.k === k).txt(l))));
 }
@@ -1695,7 +1695,7 @@ $('#thLanc').addEventListener('click', e => {
   const o = e.target.closest('[data-ord]'), f = e.target.closest('[data-fil]');
   if (o) {
     const k = o.dataset.ord;
-    if (ordK !== k) { ordK = k; ordDir = 1; } else ordDir = -ordDir;
+    if (ordK !== k) { ordK = k; ordDir = k === 'dia' ? -1 : 1; } else ordDir = -ordDir;
     render();
   } else if (f) abreFiltro(f.dataset.fil, f);
 });
