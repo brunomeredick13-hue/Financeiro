@@ -125,7 +125,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .cb:last-child{border-bottom:0}
 .cb:hover{background:#241C33}
 .cb .nm{font-weight:600;display:flex;align-items:center;gap:10px;min-width:0}
-.cb .ci{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:#3A1A30;color:#F472B6}
+.cb .ci{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:#3A1A1C;color:#FF6B6B}
 .cb .nx{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cb .bar{position:relative;height:12px;background:#2A2236;border-radius:6px}
 .cb .bar .mt{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;border-radius:2px;background:#fff;box-shadow:0 0 6px #fff9}
@@ -135,8 +135,8 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .metas label{display:grid;grid-template-columns:1fr 140px;gap:12px;align-items:center}
 .metas input{min-height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:var(--card);text-align:right}
 .lnk{border:0;background:#2C1D4A;color:#DDD0FF;border-radius:8px;padding:6px 12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
-.cb .bar i{display:block;height:12px;min-width:12px;max-width:100%;border-radius:6px;background:linear-gradient(90deg,#DB2777,#F472B6)}
-.cb .vv{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:#F472B6}
+.cb .bar i{display:block;height:12px;min-width:12px;max-width:100%;border-radius:6px;background:linear-gradient(90deg,#B91C1C,#EF4444)}
+.cb .vv{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:#FF6B6B}
 .cb .pp{text-align:right;color:var(--mut);font-size:12px}
 @media(max-width:600px){.cb{grid-template-columns:120px minmax(0,1fr) 92px;gap:8px}.cb .pp{display:none}}
 
@@ -268,8 +268,8 @@ input.big{font-size:34px;font-weight:700;text-align:center;border:0!important;ba
 #tbody tr[data-id]{cursor:pointer;user-select:none}
 /* (vindo da versão do GitHub) logos, botão atualizar, KPIs clicáveis */
 .kpi.k-in:not([style]),.kpi.k-out,.kpi.k-warn{cursor:pointer}.kpi.k-in:not([style]):hover,.kpi.k-out:hover,.kpi.k-warn:hover{filter:brightness(1.15)}
-.pc{border-color:color-mix(in srgb,var(--c) 25%,transparent);box-shadow:0 0 18px -8px color-mix(in srgb,var(--c) 70%,transparent)}
-.pc:hover{box-shadow:0 0 24px -6px color-mix(in srgb,var(--c) 85%,transparent)}
+.pc{border-color:rgba(255,255,255,.06);box-shadow:none}
+.pc:hover{box-shadow:0 10px 24px -10px #000c}
 .pc.pj{--c:#ffffff}
 .pc .ic.lgo{background:none;overflow:hidden;flex:none}
 .pc .ic.lgo img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
