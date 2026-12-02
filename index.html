@@ -1340,7 +1340,7 @@ let introFeito = false;
 function animaAbertura() {
   const D = 4000, ease = t => 1 - Math.pow(1 - t, 3);
   // valores em R$ contam de 0 até o valor final
-  const alvos = oculto ? [] : [...document.querySelectorAll('.v')].map(el => {
+  const alvos = oculto ? [] : [...document.querySelectorAll('.v, .t')].map(el => {
     const t = el.textContent.trim();
     if (!/^-?\s?R\$\s?-?[\d.]+,\d{2}$/.test(t)) return null;
     const v = Number(t.replace(/[^\d,-]/g, '').replace(',', '.'));
