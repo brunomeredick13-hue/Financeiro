@@ -1332,6 +1332,42 @@ async function carregarMes() {
   pagosTodos = f.data || [];
   carregarEstornos(); // saldo por pessoa + sugestões do campo "Estorno de"
   render();
+  if (!introFeito) { introFeito = true; requestAnimationFrame(animaAbertura); }
+}
+
+/* ---------- ANIMAÇÃO DE ABERTURA: valores contando, barras e gráficos crescendo ---------- */
+let introFeito = false;
+function animaAbertura() {
+  const D = 4000, ease = t => 1 - Math.pow(1 - t, 3);
+  // valores em R$ contam de 0 até o valor final
+  const alvos = oculto ? [] : [...document.querySelectorAll('.v')].map(el => {
+    const t = el.textContent.trim();
+    if (!/^-?\s?R\$\s?-?[\d.]+,\d{2}$/.test(t)) return null;
+    const v = Number(t.replace(/[^\d,-]/g, '').replace(',', '.'));
+    return v ? { el, v, fim: t, ult: null } : null;
+  }).filter(Boolean);
+  const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const t0 = performance.now();
+  const passo = agora => {
+    const k = ease(Math.min(1, (agora - t0) / D));
+    alvos.forEach(a => {
+      if (a.ult !== null && a.el.textContent !== a.ult) return a.parou = true; // re-renderizado no meio: não mexe mais
+      if (a.parou) return;
+      a.el.textContent = a.ult = k >= 1 ? a.fim : fmt(a.v * k);
+    });
+    if (k < 1) requestAnimationFrame(passo);
+  };
+  if (alvos.length) requestAnimationFrame(passo);
+  // barras crescem da esquerda
+  document.querySelectorAll('.bar i').forEach(i => {
+    const w = i.style.width; if (!w) return;
+    i.animate([{ width: '0%', minWidth: '0px' }, { width: w }], { duration: D, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  });
+  // gráfico de linha se desenha da esquerda; rosca gira e cresce
+  const h = document.querySelector('#hist svg');
+  if (h) h.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: D, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  const r = document.querySelector('#rosca svg');
+  if (r) r.animate([{ transform: 'rotate(-120deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: D * .6, easing: 'cubic-bezier(.2,.7,.2,1)' });
 }
 
 /* ---------- identificação da conta (nome + tipo) ---------- */
