@@ -1938,9 +1938,13 @@ $('#tbody').addEventListener('click', async e => {
 });
 
 $('#bGerar').onclick = async () => {
+  const bt = $('#bGerar'); if (bt.disabled) return;
+  bt.disabled = true;
   const { data, error } = await sb.rpc('gerar_mes', { p_mes: iso(mes) });
+  bt.disabled = false;
   if (error) return alert('Erro: ' + error.message);
-  alert(data ? `${data} lançamento(s) fixo(s) criado(s).` : 'Nada novo para gerar neste mês.');
+  // não duplica: pula o que já foi gerado ou lançado à mão no mês (mesma descrição e tipo)
+  alert(data ? `${data} lançamento(s) fixo(s) criado(s). Os que já estavam lançados neste mês foram mantidos sem duplicar.` : 'Os fixos deste mês já foram gerados. Nada foi lançado de novo.');
   carregarMes();
 };
 
