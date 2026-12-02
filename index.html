@@ -438,6 +438,9 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
   #porConta > .mut{margin-left:0}
   .pc .t{font-size:15px}
 }
+.pulso{transform-box:fill-box;transform-origin:center;animation:pulso 2.4s ease-out infinite}
+@keyframes pulso{0%{transform:scale(1);opacity:.45}100%{transform:scale(2.8);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pulso{animation:none;opacity:0}}
 </style>
 </head>
 <body class="dash">
@@ -2151,7 +2154,7 @@ function desenhaHist() {
   const linha = k => ms.map((m, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(m[k]).toFixed(1)}`).join('');
   const area = k => linha(k) + `L${x(ms.length - 1).toFixed(1)},${H - pb}L${x(0).toFixed(1)},${H - pb}Z`;
   const grade = [0, .5, 1].map(f => { const yy = (pt + f * (H - pt - pb)).toFixed(1); return `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" stroke="#2E2540" stroke-width="1"/>`; }).join('');
-  const pontos = (k, cor) => ms.map((m, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(m[k]).toFixed(1)}" r="${m.atual ? 4.5 : 3}" fill="${m.atual ? cor : '#16111F'}" stroke="${cor}" stroke-width="2"><title>${MESES[m.d.getMonth()]}: ${k === 'e' ? 'entradas' : 'saídas'} ${brl(m[k])}</title></circle>`).join('');
+  const pontos = (k, cor) => ms.map((m, i) => `${m.atual ? `<circle class="pulso" cx="${x(i).toFixed(1)}" cy="${y(m[k]).toFixed(1)}" r="4.5" fill="${cor}" pointer-events="none"/>` : ''}<circle cx="${x(i).toFixed(1)}" cy="${y(m[k]).toFixed(1)}" r="${m.atual ? 4.5 : 3}" fill="${m.atual ? cor : '#16111F'}" stroke="${cor}" stroke-width="2"><title>${MESES[m.d.getMonth()]}: ${k === 'e' ? 'entradas' : 'saídas'} ${brl(m[k])}</title></circle>`).join('');
   const rot = ms.map((m, i) => `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === ms.length - 1 ? 'end' : 'middle'}" font-size="11" fill="${m.atual ? '#E8EAED' : '#A3AAB6'}" font-weight="${m.atual ? 700 : 400}">${MESES[m.d.getMonth()].slice(0, 3)}</text>`).join('');
   el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 6 meses">
     <defs>
