@@ -512,8 +512,8 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
       <div class="card kpi k-in"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7L7 17"/><path d="M16 17H7V8"/></svg></span><div><div class="l">Recebido</div><div class="v in" id="kRec"></div></div></div>
       <div class="card kpi k-out"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></span><div><div class="l" id="kPagoL">Pago</div><div class="v out" id="kPago"></div></div></div>
       <div class="card kpi k-warn"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><div class="l" id="kFaltaL">Falta pagar</div><div class="v" style="color:var(--warn)" id="kFalta"></div></div></div>
-      <div class="card kpi k-in" style="--kc:#38BDF8"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11"/></svg></span><div><div class="l" id="kRealL">Saldo real em conta</div><div class="v" id="kReal"></div></div></div>
-      <div class="card kpi k-res" style="--kc:#A78BFA"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></span><div><div class="l" id="kSaldoL">Saldo previsto</div><div class="v" id="kSaldo"></div></div></div>
+      <div class="card kpi k-in" style="--kc:#94A3B8"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11"/></svg></span><div><div class="l" id="kRealL">Saldo real em conta</div><div class="v" id="kReal"></div></div></div>
+      <div class="card kpi k-res" style="--kc:#94A3B8"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></span><div><div class="l" id="kSaldoL">Saldo previsto</div><div class="v" id="kSaldo"></div></div></div>
       <div class="card kpi k-res"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="l" id="kResL">Resultado previsto do mês</div><div class="v" id="kRes"></div></div></div>
     </div>
   </div>
@@ -1437,11 +1437,11 @@ function render() {
   const restMetaTodos = fPF === 'PJ' ? metasRestantes(lancs.filter(l => l.tipo === 'saida' && !catEstorno(l) && !catNaoIdent(l))) : restMeta;
   const saldo = correntes.reduce((t, x) => t + x.prev, 0) - restMetaTodos;
   $('#kSaldo').textContent = brl(saldo);
-  $('#kSaldo').style.color = saldo >= 0 ? '#C4B5FD' : 'var(--out)';
+  $('#kSaldo').style.color = saldo >= 0 ? 'var(--txt)' : 'var(--out)';
   $('#kSaldoL').textContent = 'Saldo previsto em conta · anterior ' + brl(ant);
   const real = correntes.reduce((t, x) => t + x.real, 0);
   $('#kReal').textContent = brl(real);
-  $('#kReal').style.color = real >= 0 ? '#7DD3FC' : 'var(--out)';
+  $('#kReal').style.color = real >= 0 ? 'var(--txt)' : 'var(--out)';
   $('#kRealL').textContent = 'Saldo real em conta · só pagos';
 
   renderPainel(base, ent, sai);
