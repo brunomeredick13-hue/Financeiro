@@ -174,7 +174,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14.5px}
 th{text-align:left;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:12px;font-weight:600}
 td{padding:13px 12px;border-top:1px solid #33284A}
-#tbody tr:nth-child(even),#tbodyFixos tr:nth-child(even){background:rgba(255,255,255,.025)}
+#tbody tr:nth-child(even),#tbodyFixos tr:nth-child(even),#tbodyParc tr:nth-child(even){background:rgba(255,255,255,.025)}
 thead th{border-bottom:2px solid #333A47;background:rgba(255,255,255,.02)}
 td.c-desc{font-size:15.5px;font-weight:600;color:#F3F4F6;width:32%}
 tbody tr:hover{background:linear-gradient(90deg,#241C33,transparent)}
@@ -629,12 +629,21 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
   </section>
 
   <section id="abaFixos" class="hidden">
+    <div class="gh"><b>Parcelas (prazo determinado)</b><span class="mut" id="infoParc"></span></div>
     <div class="tbl">
       <table>
-        <thead><tr><th>Descrição</th><th>Conta</th><th>Categoria</th><th class="c-sub"></th><th>Tipo</th><th>Dia</th><th class="r">Valor</th><th></th></tr></thead>
+        <thead><tr><th>Descrição</th><th>Conta</th><th>Categoria</th><th class="c-sub"></th><th>Parcelas</th><th>Termina</th><th class="r">Valor</th><th></th></tr></thead>
+        <tbody id="tbodyParc"></tbody>
+      </table>
+      <div id="vazioParc" class="vazio hidden">Nenhuma compra parcelada.</div>
+    </div>
+    <div class="gh" style="margin-top:18px"><b>Fixos mensais</b><span class="mut" id="infoFixos"></span></div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Descrição</th><th>Conta</th><th>Categoria</th><th class="c-sub"></th><th>Desde</th><th>Dia</th><th class="r">Valor</th><th></th></tr></thead>
         <tbody id="tbodyFixos"></tbody>
       </table>
-      <div id="vazioFixos" class="vazio hidden">Nenhum fixo ou parcelado cadastrado. Crie um lançamento marcando "Fixo" ou "Parcelado".</div>
+      <div id="vazioFixos" class="vazio hidden">Nenhum fixo cadastrado. Crie um lançamento marcando "Fixo".</div>
     </div>
   </section>
 
@@ -1950,27 +1959,68 @@ $('#bGerar').onclick = async () => {
 
 /* ---------- FIXOS ---------- */
 async function carregarFixos() {
-  const { data, error } = await sb.from('recorrentes').select('*, contas(nome), categorias(nome)').order('ativo', { ascending: false }).order('descricao');
+  const [{ data, error }, { data: pl }] = await Promise.all([
+    sb.from('recorrentes').select('*, contas(nome), categorias(nome)').order('ativo', { ascending: false }).order('descricao'),
+    // parcelas lançadas direto (sem fixo/parcelado cadastrado)
+    sb.from('lancamentos').select('descricao, conta_id, tipo, valor, parcela, total_parcelas, competencia, contas(nome), categorias(nome)')
+      .is('recorrente_id', null).not('total_parcelas', 'is', null).limit(5000)
+  ]);
   if (error) return alert('Erro: ' + error.message);
   recs = data || [];
-  $('#vazioFixos').classList.toggle('hidden', recs.length > 0);
-  $('#tbodyFixos').innerHTML = recs.map(r => {
-    const ini = r.inicio.slice(5, 7) + '/' + r.inicio.slice(0, 4);
-    const tipo = r.total_parcelas ? `${r.total_parcelas}x desde ${ini}` : `Fixo desde ${ini}`;
-    const cor = estiloConta(r.conta_id).cor;
-    return `<tr style="${r.ativo ? '' : 'opacity:.5'}">
-      <td class="c-desc">${esc(r.descricao)}</td>
-      <td><span class="dot" style="background:${cor}"></span>${esc(r.contas?.nome)}</td>
-      <td><span class="tag">${esc(r.categorias?.nome)}</span></td>
-      <td class="c-sub">${tipo} · dia ${r.dia ?? '-'}</td>
-      <td class="mut">${tipo}</td>
-      <td class="mut">${r.dia ?? '-'}</td>
-      <td class="c-valor r ${r.tipo === 'entrada' ? 'in' : 'out'}" style="font-weight:700">${brl(r.valor)}</td>
-      <td class="c-st r"><button class="btn" data-rec="${r.id}" style="min-height:34px">${r.ativo ? 'Encerrar' : 'Reativar'}</button></td>
+  const mesIdx = d => { const [y, m] = d.slice(0, 7).split('-').map(Number); return y * 12 + m - 1; };
+  const idxTxt = i => String(i % 12 + 1).padStart(2, '0') + '/' + Math.floor(i / 12);
+  const hoje = new Date(), agora = hoje.getFullYear() * 12 + hoje.getMonth();
+  const linha = (o, col5, col6, acao) => {
+    const cor = estiloConta(o.conta_id).cor;
+    return `<tr style="${o.apagado ? 'opacity:.5' : ''}">
+      <td class="c-desc">${esc(o.descricao)}</td>
+      <td><span class="dot" style="background:${cor}"></span>${esc(o.conta)}</td>
+      <td><span class="tag">${esc(o.cat || '')}</span></td>
+      <td class="c-sub">${col5} · ${col6}</td>
+      <td class="mut">${col5}</td>
+      <td class="mut">${col6}</td>
+      <td class="c-valor r ${o.tipo === 'entrada' ? 'in' : 'out'}" style="font-weight:700">${brl(o.valor)}</td>
+      <td class="c-st r">${acao}</td>
     </tr>`;
+  };
+  const btRec = r => `<button class="btn" data-rec="${r.id}" style="min-height:34px">${r.ativo ? 'Encerrar' : 'Reativar'}</button>`;
+
+  // ---- parcelas: cadastradas como parcelado + agrupadas dos lançamentos
+  const parc = recs.filter(r => r.total_parcelas).map(r => {
+    const ini = mesIdx(r.inicio), fim = ini + r.total_parcelas - 1;
+    return { descricao: r.descricao, conta_id: r.conta_id, conta: r.contas?.nome, cat: r.categorias?.nome, tipo: r.tipo,
+      valor: r.valor, total: r.total_parcelas, fim, atual: Math.min(r.total_parcelas, Math.max(0, agora - ini + 1)), rec: r };
+  });
+  const grupos = {};
+  (pl || []).filter(l => l.total_parcelas && l.parcela).forEach(l => {
+    const base = l.descricao.replace(/\s*\(\d+\s*\/\s*\d+\)\s*$/, '').trim();
+    const ini = mesIdx(l.competencia) - (l.parcela - 1);
+    const k = base.toLowerCase() + '|' + l.total_parcelas + '|' + l.conta_id + '|' + ini;
+    const g = grupos[k] = grupos[k] || { descricao: base, conta_id: l.conta_id, conta: l.contas?.nome, cat: l.categorias?.nome, tipo: l.tipo,
+      valor: Number(l.valor), total: l.total_parcelas, fim: ini + l.total_parcelas - 1, atual: Math.min(l.total_parcelas, Math.max(0, agora - ini + 1)) };
+    if (mesIdx(l.competencia) === agora) g.valor = Number(l.valor);
+  });
+  parc.push(...Object.values(grupos));
+  parc.forEach(p => { p.apagado = p.fim < agora || (p.rec && !p.rec.ativo); });
+  parc.sort((a, b) => a.apagado - b.apagado || a.fim - b.fim || a.descricao.localeCompare(b.descricao));
+  const ativas = parc.filter(p => !p.apagado);
+  $('#infoParc').textContent = ativas.length ? `${ativas.length} em andamento · ${brl(ativas.reduce((t, p) => t + Number(p.valor), 0))}/mês` : '';
+  $('#vazioParc').classList.toggle('hidden', parc.length > 0);
+  $('#tbodyParc').innerHTML = parc.map(p => {
+    const rest = Math.max(0, p.fim - agora + 1);
+    return linha(p, `${Math.max(p.atual, 0)}/${p.total}${rest ? ` · restam ${rest}` : ' · quitado'}`, idxTxt(p.fim), p.rec ? btRec(p.rec) : '');
   }).join('');
+
+  // ---- fixos mensais
+  const fixos = recs.filter(r => !r.total_parcelas);
+  const atv = fixos.filter(r => r.ativo);
+  $('#infoFixos').textContent = atv.length ? `${atv.length} ativos · ${brl(atv.reduce((t, r) => t + (r.tipo === 'entrada' ? 0 : Number(r.valor)), 0))}/mês` : '';
+  $('#vazioFixos').classList.toggle('hidden', fixos.length > 0);
+  $('#tbodyFixos').innerHTML = fixos.map(r => linha(
+    { descricao: r.descricao, conta_id: r.conta_id, conta: r.contas?.nome, cat: r.categorias?.nome, tipo: r.tipo, valor: r.valor, apagado: !r.ativo },
+    r.inicio.slice(5, 7) + '/' + r.inicio.slice(0, 4), 'dia ' + (r.dia ?? '-'), btRec(r))).join('');
 }
-$('#tbodyFixos').addEventListener('click', async e => {
+$('#abaFixos').addEventListener('click', async e => {
   const b = e.target.closest('[data-rec]'); if (!b) return;
   const r = recs.find(x => x.id == b.dataset.rec);
   if (r.ativo && !confirm(`Encerrar "${r.descricao}"? Os meses já lançados continuam.`)) return;
