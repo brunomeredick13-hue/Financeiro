@@ -2001,7 +2001,7 @@ async function carregarFixos() {
     if (mesIdx(l.competencia) === agora) g.valor = Number(l.valor);
   });
   parc.push(...Object.values(grupos));
-  parc.forEach(p => { p.apagado = p.fim < agora || (p.rec && !p.rec.ativo); });
+  parc.forEach(p => { p.apagado = p.fim < agora || !!(p.rec && !p.rec.ativo); });
   parc.sort((a, b) => a.apagado - b.apagado || a.fim - b.fim || a.descricao.localeCompare(b.descricao));
   const ativas = parc.filter(p => !p.apagado);
   $('#infoParc').textContent = ativas.length ? `${ativas.length} em andamento · ${brl(ativas.reduce((t, p) => t + Number(p.valor), 0))}/mês` : '';
