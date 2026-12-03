@@ -555,7 +555,7 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
 
     <div class="pgrid">
       <div class="card">
-        <div class="gh"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg>Últimos 6 meses</b>
+        <div class="gh"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg>Últimos 6 meses + próximo</b>
           <div class="leg"><span style="--lc:var(--in)">Entradas</span><span style="--lc:var(--out)">Saídas</span></div></div>
         <div class="hist" id="hist"></div>
       </div>
@@ -1336,7 +1336,7 @@ async function carregarMes() {
   const mesSeg = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
   const [a, b, c, d, f] = await Promise.all([
     sb.from('lancamentos').select('*, contas!conta_id(nome), categorias(nome)').eq('competencia', iso(mes)).order('data').order('id'),
-    sb.from('lancamentos').select('competencia, tipo, valor, pf_pj, conta_destino_id, categorias(nome)').gte('competencia', iso(ini)).lte('competencia', iso(mes)),
+    sb.from('lancamentos').select('competencia, tipo, valor, pf_pj, conta_destino_id, categorias(nome)').gte('competencia', iso(ini)).lte('competencia', iso(mesSeg)),
     sb.from('lancamentos').select('tipo, valor, status, conta_id, conta_destino_id').lt('competencia', iso(mes)),
     sb.from('lancamentos').select('tipo, valor, pf_pj, conta_id, conta_destino_id, status').eq('competencia', iso(mesSeg)).eq('tipo', 'saida'),
     sb.from('lancamentos').select('tipo, valor, conta_id, conta_destino_id').eq('status', 'pago').limit(10000)
@@ -1574,11 +1574,11 @@ function renderPainel(base, ent, sai) {
   // últimos 6 meses
   const h = hist.filter(l => fPF === 'todos' || l.pf_pj === fPF);
   const meses = [];
-  for (let i = 5; i >= 0; i--) {
+  for (let i = 5; i >= -1; i--) {
     const d = new Date(mes.getFullYear(), mes.getMonth() - i, 1), k = iso(d);
     const doMes = h.filter(l => l.competencia === k);
     const estM = 0; // estorno fora do gráfico
-    meses.push({ d, e: soma(doMes.filter(eReceita)), s: Math.max(0, soma(doMes.filter(eGasto)) - estM), atual: i === 0 });
+    meses.push({ d, e: soma(doMes.filter(eReceita)), s: Math.max(0, soma(doMes.filter(eGasto)) - estM), atual: i === 0, prox: i < 0 });
   }
   histMeses = meses;
   desenhaHist();
@@ -2253,7 +2253,7 @@ function desenhaHist() {
   const grade = [0, .5, 1].map(f => { const yy = (pt + f * (H - pt - pb)).toFixed(1); return `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" stroke="#2E2540" stroke-width="1"/>`; }).join('');
   const pontos = (k, cor) => ms.map((m, i) => `${m.atual ? `<circle cx="${x(i).toFixed(1)}" cy="${y(m[k]).toFixed(1)}" r="4.5" fill="${cor}" opacity="0" pointer-events="none"><animate attributeName="r" values="4.5;13" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".45;0" dur="2.4s" repeatCount="indefinite"/></circle>` : ''}<circle cx="${x(i).toFixed(1)}" cy="${y(m[k]).toFixed(1)}" r="${m.atual ? 4.5 : 3}" fill="${m.atual ? cor : '#16111F'}" stroke="${cor}" stroke-width="2"/>`).join('');
   const rot = ms.map((m, i) => `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === ms.length - 1 ? 'end' : 'middle'}" font-size="11" fill="${m.atual ? '#E8EAED' : '#A3AAB6'}" font-weight="${m.atual ? 700 : 400}">${MESES[m.d.getMonth()].slice(0, 3)}</text>`).join('');
-  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 6 meses">
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 6 meses e do próximo">
     <defs>
       <linearGradient id="gE" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00E676" stop-opacity=".22"/><stop offset="1" stop-color="#00E676" stop-opacity="0"/></linearGradient>
       <linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5A5F" stop-opacity=".22"/><stop offset="1" stop-color="#FF5A5F" stop-opacity="0"/></linearGradient>
@@ -2269,7 +2269,7 @@ function desenhaHist() {
   const tip = el.querySelector('.htip'), guia = el.querySelector('.hguia');
   const mostra = i => {
     const m = ms[i], sd = m.e - m.s;
-    tip.innerHTML = `<b>${MESES[m.d.getMonth()]} ${m.d.getFullYear()}</b>
+    tip.innerHTML = `<b>${MESES[m.d.getMonth()]} ${m.d.getFullYear()}${m.prox ? ' (previsto)' : ''}</b>
       <span><em style="font-style:normal"><i style="background:#00E676"></i>Entradas</em><b style="display:inline;margin:0;color:#00E676">${brl(m.e)}</b></span>
       <span><em style="font-style:normal"><i style="background:#FF5A5F"></i>Saídas</em><b style="display:inline;margin:0;color:#FF5A5F">${brl(m.s)}</b></span>
       <span><em style="font-style:normal">Saldo</em><b style="display:inline;margin:0;color:${sd >= 0 ? '#00E676' : '#FF5A5F'}">${brl(sd)}</b></span>`;
