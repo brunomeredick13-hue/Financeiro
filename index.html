@@ -678,6 +678,9 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
       <select id="fDest"></select>
     </label>
     <div id="wrapCats"><div class="lab">Categoria</div><div class="chips" id="fCats"></div></div>
+    <label class="fl hidden" id="wrapOrig">Sai da conta (de onde saiu o dinheiro do adiantamento)
+      <select id="fOrig"></select>
+    </label>
     <label class="fl hidden" id="wrapEstDe">Estorno de (quem vai devolver ou de quem é o dinheiro)
       <input id="fEstDe" list="dlEstDe" placeholder="Ex.: Pai, Julia, Sisplan" autocomplete="off">
     </label>
@@ -921,6 +924,8 @@ function efeito(l, cid) {
   const v = Number(l.valor); let e = 0;
   if (l.conta_id == cid) e += l.tipo === 'entrada' ? v : -v;
   if (l.conta_destino_id == cid && l.tipo === 'saida') e += v;
+  // adiantamento de cartão: o dinheiro sai da conta de origem
+  if (l.conta_origem_id == cid) e -= Math.abs(v);
   if (l.tipo === 'saida' && l.conta_id != cid) {
     const orig = contas.find(x => x.id == l.conta_id);
     if (orig && !temSaldo(orig) && orig.conta_pagamento_id == cid) e -= v;
@@ -932,6 +937,7 @@ function efeitoDireto(l, cid) {
   const v = Number(l.valor); let e = 0;
   if (l.conta_id == cid) e += l.tipo === 'entrada' ? v : -v;
   if (l.conta_destino_id == cid && l.tipo === 'saida') e += v;
+  if (l.conta_origem_id == cid) e -= Math.abs(v);
   return e;
 }
 function saldosContas() {
@@ -1337,9 +1343,9 @@ async function carregarMes() {
   const [a, b, c, d, f] = await Promise.all([
     sb.from('lancamentos').select('*, contas!conta_id(nome), categorias(nome)').eq('competencia', iso(mes)).order('data').order('id'),
     sb.from('lancamentos').select('competencia, tipo, valor, pf_pj, conta_destino_id, categorias(nome)').gte('competencia', iso(ini)).lte('competencia', iso(mesSeg)),
-    sb.from('lancamentos').select('tipo, valor, status, conta_id, conta_destino_id').lt('competencia', iso(mes)),
+    sb.from('lancamentos').select('tipo, valor, status, conta_id, conta_destino_id, conta_origem_id').lt('competencia', iso(mes)),
     sb.from('lancamentos').select('tipo, valor, pf_pj, conta_id, conta_destino_id, status').eq('competencia', iso(mesSeg)).eq('tipo', 'saida'),
-    sb.from('lancamentos').select('tipo, valor, conta_id, conta_destino_id').eq('status', 'pago').limit(10000)
+    sb.from('lancamentos').select('tipo, valor, conta_id, conta_destino_id, conta_origem_id').eq('status', 'pago').limit(10000)
   ]);
   if (a.error) { alert('Erro: ' + a.error.message); return; }
   lancs = a.data || [];
@@ -2045,6 +2051,12 @@ function renderChips() {
   $('#wrapDest').classList.toggle('hidden', !form.transf);
   $('#labConta').textContent = form.transf ? 'Da conta' : 'Conta';
   $('#wrapFat').classList.toggle('hidden', !ehCartao());
+  const adOrig = ehAdiantForm();
+  $('#wrapOrig').classList.toggle('hidden', !adOrig);
+  if (adOrig && form.orig === undefined) form.orig = contas.find(c => c.id === form.conta_id)?.conta_pagamento_id || null;
+  $('#fOrig').innerHTML = '<option value="">— nenhuma (não tira de conta) —</option>' +
+    contas.filter(c => c.ativa && temSaldo(c))
+      .map(c => `<option value="${c.id}" ${c.id == form.orig ? 'selected' : ''}>${esc(nomeComTipo(c))}</option>`).join('');
   $('#fDest').innerHTML = '<option value="">— escolha a conta de destino —</option>' +
     contas.filter(c => c.ativa && temSaldo(c) && c.id !== form.conta_id)
       .map(c => `<option value="${c.id}" ${c.id == form.dest ? 'selected' : ''}>${esc(nomeComTipo(c))}</option>`).join('') +
@@ -2062,10 +2074,13 @@ function renderChips() {
   // categoria Estorno → pergunta de quem é o estorno
   $('#wrapEstDe').classList.toggle('hidden', transf || !ehCatEstornoForm());
 }
+// adiantamento num cartão: pergunta de qual conta saiu o dinheiro
+const ehAdiantForm = () => !form.transf && form.tipo === 'saida' && contas.find(c => c.id === form.conta_id)?.tipo === 'cartao' && /^adiantamento/i.test(cats.find(c => c.id === form.categoria_id)?.nome || '');
+$('#fOrig').onchange = e => { form.orig = e.target.value ? +e.target.value : null; };
 const ehCatEstornoForm = () => catEstorno({ categorias: cats.find(c => c.id === form.categoria_id) });
 $('#fDest').onchange = e => { form.dest = e.target.value ? +e.target.value : null; renderChips(); };
 const ehCartao = () => contas.find(c => c.id === form.conta_id)?.tipo === 'cartao';
-$('#fContas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; form.conta_id = +b.dataset.id; if (form.dest === form.conta_id) form.dest = null; renderChips(); });
+$('#fContas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; form.conta_id = +b.dataset.id; form.orig = undefined; if (form.dest === form.conta_id) form.dest = null; renderChips(); });
 $('#fCats').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   form.categoria_id = +b.dataset.id;
@@ -2091,7 +2106,7 @@ function abrirForm(l) {
   editId = l ? l.id : null;
   const hoje = new Date();
   const dataPadrao = (hoje.getFullYear() === mes.getFullYear() && hoje.getMonth() === mes.getMonth()) ? iso(hoje) : iso(mes);
-  form = l ? { tipo: l.tipo, conta_id: l.conta_id, categoria_id: l.categoria_id, pf_pj: l.pf_pj, dest: l.conta_destino_id, transf: l.tipo === 'saida' && !!l.conta_destino_id }
+  form = l ? { tipo: l.tipo, conta_id: l.conta_id, categoria_id: l.categoria_id, pf_pj: l.pf_pj, dest: l.conta_destino_id, transf: l.tipo === 'saida' && !!l.conta_destino_id, orig: l.conta_origem_id ?? null }
            : { tipo: 'saida', conta_id: (contas.find(c => c.ativa && c.tipo === 'corrente') || contas[0])?.id, categoria_id: null, pf_pj: 'PF', dest: null, transf: false };
   $('#mTitulo').textContent = l ? 'Editar lançamento' : 'Novo lançamento';
   $('#fValor').value = l ? (/^adiantamento/i.test(l.categorias?.nome || '') ? Math.abs(Number(l.valor)) : Number(l.valor)).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '';
@@ -2139,7 +2154,8 @@ $('#bSalvar').onclick = async () => {
   const status = $('#fStatus').value;
   const ehEst = !ehTransf && ehCatEstornoForm();
   const base = { descricao, conta_id: form.conta_id, categoria_id: ehTransf ? null : form.categoria_id, tipo: form.tipo, pf_pj: form.pf_pj, valor,
-    estorno_de: ehEst ? ($('#fEstDe').value.trim() || null) : null };
+    estorno_de: ehEst ? ($('#fEstDe').value.trim() || null) : null,
+    conta_origem_id: ehAdiantForm() ? (form.orig || null) : null };
   const rep = $('#fRep').value;
   const dest = form.tipo === 'saida' ? (form.dest || null) : null;
   $('#bSalvar').disabled = true; msg('Salvando...');
@@ -2152,7 +2168,7 @@ $('#bSalvar').onclick = async () => {
   } else {
     const parc = parseInt($('#fParc').value, 10);
     if (rep === 'parc' && !(parc >= 2)) { $('#bSalvar').disabled = false; return msg('Parcelas: mínimo 2.'); }
-    const { estorno_de: _semEstDe, ...baseRec } = base; // recorrentes não tem a coluna estorno_de
+    const { estorno_de: _semEstDe, conta_origem_id: _semOrig, ...baseRec } = base; // recorrentes não tem a coluna estorno_de
     const r = await sb.from('recorrentes').insert({
       ...baseRec, dia: d.getDate(), total_parcelas: rep === 'parc' ? parc : null, inicio: comp
     }).select().single();
