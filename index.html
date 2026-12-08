@@ -1565,7 +1565,7 @@ function renderPainel(base, ent, sai) {
   const { abertas, faturas, avulsas, abatPago, estFat, faltaFat, total: totAP, n: nAP } = calcAPagar(base);
   $('#apInfo').textContent = nAP ? `${nAP} · ${brl(totAP)}` : '';
   const linhasFat = Object.entries(faturas).map(([cid, ls]) => `
-    <div class="ap">
+    <div class="ap" data-irconta="${cid}" style="cursor:pointer" title="Ver lançamentos">
       <div class="d"><b>Fatura ${esc(contas.find(c => c.id == cid)?.nome)}</b><span>${ls.length} lançamento(s)${abatPago(cid) ? ' · adiantado ' + brl(abatPago(cid)) : ''}${estFat(cid) ? ' · estornos ' + brl(estFat(cid)) : ''} · ${MESES[mes.getMonth()].toLowerCase()}</span></div>
       <div class="row" style="flex-wrap:nowrap">
         <span class="v">${brl(faltaFat(cid))}</span>
@@ -1573,7 +1573,7 @@ function renderPainel(base, ent, sai) {
       </div>
     </div>`).join('');
   $('#apLista').innerHTML = abertas.length ? linhasFat + avulsas.map(l => `
-    <div class="ap">
+    <div class="ap" data-irconta="${l.conta_id}" style="cursor:pointer" title="Ver lançamentos">
       <div class="d"><b>${esc(l.descricao)}</b><span>${l.data.slice(8, 10)}/${l.data.slice(5, 7)} · ${eTransf(l) ? 'Transferência' : esc(l.categorias?.nome)} · ${esc(l.contas?.nome)}${l.status === 'previsto' ? ' · previsto' : ''}</span></div>
       <div class="row" style="flex-wrap:nowrap">
         <span class="v">${brl(l.valor)}</span>
@@ -2504,6 +2504,9 @@ function renderPagChips() {
 $('#pContas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pag.conta_id = +b.dataset.id; renderPagChips(); });
 $('#pCats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pag.categoria_id = +b.dataset.id; renderPagChips(); });
 $('#apLista').addEventListener('click', async e => {
+  // clicar na linha (fora do botão Pagar): abre os lançamentos filtrados por essa conta
+  const ir = e.target.closest('[data-irconta]');
+  if (ir && !e.target.closest('.bpg')) { fConta = ir.dataset.irconta; fCat = null; render(); irPara('lanc'); return; }
   // "Pagar" numa fatura de cartão: marca todas as compras pendentes dela como pagas
   const f = e.target.closest('[data-fat]');
   if (f) {
