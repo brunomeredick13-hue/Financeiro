@@ -2075,7 +2075,7 @@ function renderChips() {
   $('#wrapEstDe').classList.toggle('hidden', transf || !ehCatEstornoForm());
 }
 // adiantamento num cartão: pergunta de qual conta saiu o dinheiro
-const ehAdiantForm = () => !form.transf && form.tipo === 'saida' && contas.find(c => c.id === form.conta_id)?.tipo === 'cartao' && /^adiantamento/i.test(cats.find(c => c.id === form.categoria_id)?.nome || '');
+const ehAdiantForm = () => !form.transf && form.tipo === 'saida' && (c => c && !temSaldo(c) && !eSemReg(c))(contas.find(c => c.id === form.conta_id)) && /^adiantamento/i.test(cats.find(c => c.id === form.categoria_id)?.nome || '');
 $('#fOrig').onchange = e => { form.orig = e.target.value ? +e.target.value : null; };
 const ehCatEstornoForm = () => catEstorno({ categorias: cats.find(c => c.id === form.categoria_id) });
 $('#fDest').onchange = e => { form.dest = e.target.value ? +e.target.value : null; renderChips(); };
