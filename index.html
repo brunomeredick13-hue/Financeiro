@@ -844,6 +844,7 @@ const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Ag
 const celular = () => matchMedia('(max-width:900px)').matches;
 let catsTodas = false, fatAbertas = new Set(), contas = [], cats = [], lancs = [], hist = [], prox = [], pagosTodos = [], recs = [], metas = [], antes = [], perfil = {}, fotoNova;
 let mes = inicioMes(new Date());
+let fSt = null;
 let aba = 'painel', fPF = 'todos', fTipo = 'todos', busca = '', fCat = null, fConta = null;
 let editId = null, form = {}, pag = {};
 
@@ -1638,6 +1639,7 @@ function renderLanc(base) {
   if (fCat) lista = lista.filter(l => (l.categorias?.nome || 'Sem categoria') === fCat);
   if (fTipo === 'saida' || fTipo === 'entrada') lista = lista.filter(l => l.tipo === fTipo);
   if (fTipo === 'aberto') lista = lista.filter(l => l.status !== 'pago');
+  if (fSt === 'pago') lista = lista.filter(l => l.status === 'pago');
   // busca em qualquer campo: descrição, conta, destino, categoria, tipo, valor, data, status, PF/PJ, parcela, "estorno de"
   if (busca) {
     const sem = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -1670,6 +1672,7 @@ function renderLanc(base) {
   // chips de filtros ativos
   const chips = [];
   if (fConta) chips.push(`<button class="fchip" data-limpa="conta">Conta: ${esc(contas.find(c => c.id == fConta)?.nome)} ✕</button>`);
+  if (fSt === 'pago') chips.push(`<button class="fchip" data-limpa="st">Só pagos ✕</button>`);
   if (fCat) chips.push(`<button class="fchip" data-limpa="cat">Categoria: ${esc(fCat)} ✕</button>`);
   Object.entries(colFil).forEach(([k, s]) => {
     const col = COLS.find(c => c.k === k);
@@ -1891,10 +1894,14 @@ $('#selLimpar').onclick = () => { selLanc.clear(); render(); };
 
 /* ---------- NAVEGAÇÃO ---------- */
 // clicar em Recebido / Pago abre os lançamentos já filtrados
-function irTipo(t) { fTipo = t; setSeg($('#segTipo'), t); fConta = null; fCat = null; busca = ''; $('#busca').value = ''; render(); irPara('lanc'); }
-document.querySelector('.kpi.k-in').onclick = () => irTipo('entrada');
-document.querySelector('.kpi.k-out').onclick = () => irTipo('saida');
-document.querySelector('.kpi.k-warn').onclick = () => irTipo('aberto');
+function irTipo(t, st = null) { fSt = st; fTipo = t; setSeg($('#segTipo'), t); fConta = null; fCat = null; busca = ''; $('#busca').value = ''; render(); irPara('lanc'); }
+// cada card de valor abre os lançamentos com o filtro correspondente
+$('#kRec').closest('.kpi').onclick = () => irTipo('entrada', 'pago');
+$('#kPago').closest('.kpi').onclick = () => irTipo('saida', 'pago');
+$('#kFalta').closest('.kpi').onclick = () => irTipo('aberto');
+$('#kReal').closest('.kpi').onclick = () => irTipo('todos', 'pago');
+$('#kSaldo').closest('.kpi').onclick = () => irTipo('todos');
+$('#kRes').closest('.kpi').onclick = () => irTipo('todos');
 $('#bAtualizar').onclick = () => location.reload();
 function irPara(a) {
   aba = a;
@@ -1917,22 +1924,23 @@ $('#abas').addEventListener('click', e => { const b = e.target.closest('button')
 // do painel para os lançamentos já filtrados
 ['#porConta', '#contasSaldo'].forEach(sel => $(sel).addEventListener('click', e => {
   const b = e.target.closest('[data-conta]'); if (!b) return;
-  fConta = b.dataset.conta; fCat = null; render(); irPara('lanc');
+  fConta = b.dataset.conta; fCat = null; fSt = null; render(); irPara('lanc');
 }));
 $('#cats').addEventListener('click', e => { if (e.target.closest('#bCatsMais')) { catsTodas = !catsTodas; render(); } });
 ['#cats', '#rosca'].forEach(sel => $(sel).addEventListener('click', e => {
   const b = e.target.closest('[data-cat]'); if (!b || !b.dataset.cat) return;
-  fCat = b.dataset.cat; fConta = null; render(); irPara('lanc');
+  fCat = b.dataset.cat; fConta = null; fSt = null; render(); irPara('lanc');
 }));
 $('#filtros').addEventListener('click', e => {
   const b = e.target.closest('[data-limpa]'); if (!b) return;
   const lp = b.dataset.limpa;
   if (lp === 'tudo') {
-    fConta = null; fCat = null; colFil = {}; busca = ''; fTipo = 'todos';
+    fConta = null; fCat = null; fSt = null; colFil = {}; busca = ''; fTipo = 'todos';
     $('#busca').value = ''; setSeg($('#segTipo'), 'todos');
   }
   else if (lp === 'conta') fConta = null;
   else if (lp === 'cat') fCat = null;
+  else if (lp === 'st') fSt = null;
   else if (lp.startsWith('col:')) delete colFil[lp.slice(4)];
   render();
 });
@@ -2506,7 +2514,7 @@ $('#pCats').addEventListener('click', e => { const b = e.target.closest('button'
 $('#apLista').addEventListener('click', async e => {
   // clicar na linha (fora do botão Pagar): abre os lançamentos filtrados por essa conta
   const ir = e.target.closest('[data-irconta]');
-  if (ir && !e.target.closest('.bpg')) { fConta = ir.dataset.irconta; fCat = null; render(); irPara('lanc'); return; }
+  if (ir && !e.target.closest('.bpg')) { fConta = ir.dataset.irconta; fCat = null; fSt = null; fTipo = 'aberto'; setSeg($('#segTipo'), 'aberto'); render(); irPara('lanc'); return; }
   // "Pagar" numa fatura de cartão: marca todas as compras pendentes dela como pagas
   const f = e.target.closest('[data-fat]');
   if (f) {
