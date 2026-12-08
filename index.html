@@ -841,7 +841,7 @@ const SUPABASE_KEY = 'sb_publishable_k9I_SyNOAyHAPDC18QQZsA_NIpXCaUl';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-let contas = [], cats = [], lancs = [], hist = [], prox = [], pagosTodos = [], recs = [], metas = [], antes = [], perfil = {}, fotoNova;
+let fatAbertas = new Set(), contas = [], cats = [], lancs = [], hist = [], prox = [], pagosTodos = [], recs = [], metas = [], antes = [], perfil = {}, fotoNova;
 let mes = inicioMes(new Date());
 let aba = 'painel', fPF = 'todos', fTipo = 'todos', busca = '', fCat = null, fConta = null;
 let editId = null, form = {}, pag = {};
@@ -928,7 +928,8 @@ function efeito(l, cid) {
   if (l.conta_origem_id == cid) e -= Math.abs(v);
   if (l.tipo === 'saida' && l.conta_id != cid) {
     const orig = contas.find(x => x.id == l.conta_id);
-    if (orig && !temSaldo(orig) && orig.conta_pagamento_id == cid) e -= v;
+    // adiantamento com conta de origem: só abate da conta que paga a fatura quando a fatura for paga
+    if (orig && !temSaldo(orig) && orig.conta_pagamento_id == cid && !(l.conta_origem_id && fatAbertas.has(l.conta_id + '|' + l.competencia))) e -= v;
   }
   return e;
 }
@@ -1340,13 +1341,16 @@ async function carregarMes() {
   $('#mesLabel').textContent = MESES[mes.getMonth()] + ' ' + mes.getFullYear();
   const ini = new Date(mes.getFullYear(), mes.getMonth() - 5, 1);
   const mesSeg = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
-  const [a, b, c, d, f] = await Promise.all([
+  const [a, b, c, d, f, g] = await Promise.all([
     sb.from('lancamentos').select('*, contas!conta_id(nome), categorias(nome)').eq('competencia', iso(mes)).order('data').order('id'),
     sb.from('lancamentos').select('competencia, tipo, valor, pf_pj, conta_destino_id, categorias(nome)').gte('competencia', iso(ini)).lte('competencia', iso(mesSeg)),
-    sb.from('lancamentos').select('tipo, valor, status, conta_id, conta_destino_id, conta_origem_id').lt('competencia', iso(mes)),
+    sb.from('lancamentos').select('tipo, valor, status, conta_id, conta_destino_id, conta_origem_id, competencia').lt('competencia', iso(mes)),
     sb.from('lancamentos').select('tipo, valor, pf_pj, conta_id, conta_destino_id, status').eq('competencia', iso(mesSeg)).eq('tipo', 'saida'),
-    sb.from('lancamentos').select('tipo, valor, conta_id, conta_destino_id, conta_origem_id').eq('status', 'pago').limit(10000)
+    sb.from('lancamentos').select('tipo, valor, conta_id, conta_destino_id, conta_origem_id, competencia').eq('status', 'pago').limit(10000),
+    // faturas de cartão ainda em aberto (para o adiantamento só voltar à conta quando a fatura for paga)
+    sb.from('lancamentos').select('conta_id, competencia').eq('tipo', 'saida').neq('status', 'pago').gt('valor', 0).limit(10000)
   ]);
+  fatAbertas = new Set((g.data || []).map(x => x.conta_id + '|' + x.competencia));
   if (a.error) { alert('Erro: ' + a.error.message); return; }
   lancs = a.data || [];
   hist = b.data || [];
