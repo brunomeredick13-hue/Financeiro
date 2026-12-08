@@ -948,8 +948,8 @@ function saldosContas() {
     // (lançamentos direto na conta + compras de cartão pagas que saem desta conta)
     const real = Number(c.saldo_inicial || 0) + pagosTodos.reduce((t, l) => t + efeito(l, c.id), 0);
     return { c, ant, ent, sai, prev: ant + ent - sai, real, pIn, pOut };
-  // ordem: investimentos primeiro, depois contas correntes, e as de dinheiro juntas no fim
-  }).sort((a, b) => { const r = c => c.tipo === 'investimento' ? 0 : c.tipo === 'dinheiro' ? 2 : 1;
+  // ordem: contas correntes primeiro, depois dinheiro, e investimentos no fim
+  }).sort((a, b) => { const r = c => c.tipo === 'investimento' ? 2 : c.tipo === 'dinheiro' ? 1 : 0;
     return r(a.c) - r(b.c) || a.c.nome.localeCompare(b.c.nome); });
 }
 // quanto ainda falta gastar das metas (só no mês atual e futuros)
