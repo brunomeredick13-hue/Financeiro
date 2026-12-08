@@ -1625,7 +1625,16 @@ function renderLanc(base) {
   // seleção (checkbox): guarda as linhas do mês para somar os marcados
   selMapa = new Map(lista.map(l => [chaveSel(l), l]));
   [...selLanc].forEach(k => { if (!selMapa.has(k)) selLanc.delete(k); });
-  if (fConta) lista = lista.filter(l => l.conta_id == fConta);
+  if (fConta) {
+    lista = lista.filter(l => l.conta_id == fConta);
+    // adiantamento de cartão: aparece também na conta de onde saiu o dinheiro (linha só visual)
+    base.filter(l => l.conta_origem_id && l.conta_origem_id == fConta).forEach(l => {
+      const cart = contas.find(c => c.id == l.conta_id);
+      lista.push({ ...l, _espelho: true, tipo: 'saida', valor: Math.abs(Number(l.valor)), conta_id: l.conta_origem_id, conta_destino_id: l.conta_id,
+        contas: { nome: contas.find(c => c.id == l.conta_origem_id)?.nome || '?' }, _origem: '' });
+    });
+    lista.sort((x, y) => x.data.localeCompare(y.data) || x.id - y.id);
+  }
   if (fCat) lista = lista.filter(l => (l.categorias?.nome || 'Sem categoria') === fCat);
   if (fTipo === 'saida' || fTipo === 'entrada') lista = lista.filter(l => l.tipo === fTipo);
   if (fTipo === 'aberto') lista = lista.filter(l => l.status !== 'pago');
@@ -1713,7 +1722,7 @@ function renderLanc(base) {
       <td class="c-desc">${esc(l.descricao)}</td>
       <td class="c-sub">${l.data.slice(8, 10)}/${l.data.slice(5, 7)} · ${esc(conta)}${tipoContaL(l) ? ' (' + tipoContaL(l) + ')' : ''} · ${esc(cat)}${parc !== '—' ? ' · ' + parc : ''} · ${l.pf_pj}</td>
       <td>${(() => { const t = tipoTxt(l), [bg, fg] = TIPO_COR[t]; return `<span class="tag" style="background:${bg};color:${fg};font-weight:600">${t}</span>`; })()}</td>
-      <td><span class="dot" style="background:${cor};box-shadow:0 0 8px ${cor}"></span>${esc(conta)}${tipoContaL(l) ? ` <span class="mut" style="font-size:11px">· ${tipoContaL(l)}</span>` : ''}${l.conta_destino_id ? ' <span class="mut">→ ' + esc(contas.find(c => c.id == l.conta_destino_id)?.nome) + '</span>' : ''}${l._espelho ? ' <span class="mut">← ' + esc(l._origem) + '</span>' : ''}</td>
+      <td><span class="dot" style="background:${cor};box-shadow:0 0 8px ${cor}"></span>${esc(conta)}${tipoContaL(l) ? ` <span class="mut" style="font-size:11px">· ${tipoContaL(l)}</span>` : ''}${l.conta_destino_id ? ' <span class="mut">→ ' + esc(contas.find(c => c.id == l.conta_destino_id)?.nome) + '</span>' : ''}${l._espelho && l._origem ? ' <span class="mut">← ' + esc(l._origem) + '</span>' : ''}</td>
       <td>${ehT ? '<span class="tag" style="background:#2C1D4A;color:#CDB8FF">Transferência</span>' : `<span class="tag">${esc(cat)}</span>`}</td>
       <td class="mut">${parc}</td>
       <td class="mut">${l.pf_pj}</td>
