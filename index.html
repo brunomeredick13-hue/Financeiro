@@ -1630,7 +1630,7 @@ function renderLanc(base) {
     // adiantamento de cartão: aparece também na conta de onde saiu o dinheiro (linha só visual)
     base.filter(l => l.conta_origem_id && l.conta_origem_id == fConta).forEach(l => {
       const cart = contas.find(c => c.id == l.conta_id);
-      lista.push({ ...l, _espelho: true, tipo: 'saida', valor: Math.abs(Number(l.valor)), conta_id: l.conta_origem_id, conta_destino_id: l.conta_id,
+      lista.push({ ...l, _espelho: true, _adiant: true, tipo: 'saida', valor: Math.abs(Number(l.valor)), conta_id: l.conta_origem_id, conta_destino_id: l.conta_id,
         contas: { nome: contas.find(c => c.id == l.conta_origem_id)?.nome || '?' }, _origem: '' });
     });
     lista.sort((x, y) => x.data.localeCompare(y.data) || x.id - y.id);
@@ -1682,7 +1682,7 @@ function renderLanc(base) {
   // totais: a linha espelho (+ da transferência) não soma de novo
   const real = lista.filter(l => !l._espelho);
   const tR = soma(real.filter(eRendimento));
-  const tE = soma(real.filter(eReceita)), tS = soma(real.filter(eGasto)), tT = soma(lista.filter(l => eTransf(l) || l._espelho)) / (fConta ? 1 : 2), tEst = soma(real.filter(eEstorno)), tEstS = soma(real.filter(eEstornoSai));
+  const tE = soma(real.filter(eReceita)), tS = soma(real.filter(eGasto)), tAd = soma(lista.filter(l => l._adiant)), tT = soma(lista.filter(l => (eTransf(l) || l._espelho) && !l._adiant)) / (fConta ? 1 : 2), tEst = soma(real.filter(eEstorno)), tEstS = soma(real.filter(eEstornoSai));
   // filtrando um CARTÃO: adiantamento/abatimento (saída negativa) vai em Entradas; a fatura inteira (todas as compras, inclusive estorno) em Saídas
   const cartaoFiltro = fConta && contas.find(c => c.id == fConta)?.tipo === 'cartao';
   if (cartaoFiltro) {
@@ -1699,7 +1699,8 @@ function renderLanc(base) {
   } else
   $('#rodape').innerHTML = `<span class="mut">${lista.length} lançamento(s)</span>
     <span class="mut">Entradas <b class="in">${brl(tE)}</b></span>
-    <span class="mut">Saídas <b class="out">${brl(tS)}</b></span>${tR ? `
+    <span class="mut">Saídas <b class="out">${brl(tS)}</b></span>${tAd ? `
+    <span class="mut">Adiantamento de cartão <b class="out">${brl(tAd)}</b></span>` : ''}${tR ? `
     <span class="mut">Rendimentos <b style="color:#F5B83D">${brl(tR)}</b></span>` : ''}${tT ? `
     <span class="mut">Transferências <b style="color:#A78BFA">${brl(tT)}</b></span>` : ''}${tEst ? `
     <span class="mut">Estornos a receber <b style="color:var(--warn)">${brl(tEst)}</b></span>` : ''}${tEstS ? `
@@ -1709,8 +1710,8 @@ function renderLanc(base) {
   $('#vazio').classList.toggle('hidden', lista.length > 0);
   $('#tbody').innerHTML = lista.map(l => {
     const parc = l.total_parcelas ? `${l.parcela}/${l.total_parcelas}` : (l.recorrente_id ? 'fixo' : '—');
-    const ehT = eTransf(l) || l._espelho;
-    const conta = l.contas?.nome || '', cat = ehT ? 'Transferência' : (l.categorias?.nome || '');
+    const ehT = (eTransf(l) || l._espelho) && !l._adiant;
+    const conta = l.contas?.nome || '', cat = l._adiant ? 'Adiantamento de cartão' : ehT ? 'Transferência' : (l.categorias?.nome || '');
     // valor com sinal real: saída negativa (abatimento) vira "+", sem "− -"
     const vs = (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), sinal = vs >= 0 ? '+ ' : '− ';
     const stTxt = { pago: 'Pago', pendente: 'Pendente', previsto: 'Previsto' }[l.status];
@@ -1740,14 +1741,14 @@ function renderLanc(base) {
 /* ---------- LANÇAMENTOS: ORDENAR E FILTRAR POR COLUNA ---------- */
 const parcTxt = l => l.total_parcelas ? `${l.parcela}/${l.total_parcelas}` : (l.recorrente_id ? 'fixo' : '—');
 const stNome = s => ({ pago: 'Pago', pendente: 'Pendente', previsto: 'Previsto' }[s] || s);
-const tipoTxt = l => (eTransf(l) || l._espelho) ? 'Transferência' : l.tipo === 'entrada' ? 'Entrada' : 'Saída';
+const tipoTxt = l => l._adiant ? 'Saída' : (eTransf(l) || l._espelho) ? 'Transferência' : l.tipo === 'entrada' ? 'Entrada' : 'Saída';
 const TIPO_COR = { 'Entrada': ['#0F3D24', 'var(--in)'], 'Saída': ['#3A1A1C', 'var(--out)'], 'Transferência': ['#2C1D4A', '#CDB8FF'] };
 const COLS = [
   { k: 'dia', t: 'Dia', txt: l => l.data.slice(8, 10) + '/' + l.data.slice(5, 7), ord: l => l.data },
   { k: 'desc', t: 'Descrição', txt: l => l.descricao, ord: l => l.descricao.toLowerCase() },
   { k: 'tipo', t: 'Tipo', txt: tipoTxt, ord: tipoTxt },
   { k: 'conta', t: 'Conta', txt: l => [l.contas?.nome, tipoContaL(l)].filter(Boolean).join(' · '), ord: l => (l.contas?.nome || '').toLowerCase() + tipoContaL(l) },
-  { k: 'cat', t: 'Categoria', txt: l => (eTransf(l) || l._espelho) ? 'Transferência' : (l.categorias?.nome || ''), ord: l => ((eTransf(l) || l._espelho) ? 'transferência' : (l.categorias?.nome || '')).toLowerCase() },
+  { k: 'cat', t: 'Categoria', txt: l => l._adiant ? 'Adiantamento de cartão' : (eTransf(l) || l._espelho) ? 'Transferência' : (l.categorias?.nome || ''), ord: l => ((eTransf(l) || l._espelho) ? 'transferência' : (l.categorias?.nome || '')).toLowerCase() },
   { k: 'parc', t: 'Parcela', txt: parcTxt, ord: l => l.total_parcelas ? l.parcela / 100 + l.total_parcelas : (l.recorrente_id ? 0.5 : 0) },
   { k: 'pf', t: 'PF/PJ', txt: l => l.pf_pj, ord: l => l.pf_pj },
   { k: 'valor', t: 'Valor', r: true, txt: l => { const vs = (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor); return (vs >= 0 ? '+ ' : '− ') + Math.abs(vs).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); }, ord: l => (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor) },
