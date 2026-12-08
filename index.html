@@ -841,7 +841,8 @@ const SUPABASE_KEY = 'sb_publishable_k9I_SyNOAyHAPDC18QQZsA_NIpXCaUl';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-let fatAbertas = new Set(), contas = [], cats = [], lancs = [], hist = [], prox = [], pagosTodos = [], recs = [], metas = [], antes = [], perfil = {}, fotoNova;
+const celular = () => matchMedia('(max-width:900px)').matches;
+let catsTodas = false, fatAbertas = new Set(), contas = [], cats = [], lancs = [], hist = [], prox = [], pagosTodos = [], recs = [], metas = [], antes = [], perfil = {}, fotoNova;
 let mes = inicioMes(new Date());
 let aba = 'painel', fPF = 'todos', fTipo = 'todos', busca = '', fCat = null, fConta = null;
 let editId = null, form = {}, pag = {};
@@ -1549,13 +1550,14 @@ function renderPainel(base, ent, sai) {
   const totSai = soma(sai) || 1;
   const maxCat = Math.max(1, ...ordem.map(([n, v]) => Math.max(v, metaDe(n))));
   $('#catInfo').textContent = totSai ? 'Total ' + brl(totSai) : '';
-  $('#cats').innerHTML = ordem.map(([n, v]) => { const vm = porMeta[n] || 0; return `
+  const limCat = (catsTodas || !celular()) ? ordem.length : 5;
+  $('#cats').innerHTML = ordem.slice(0, limCat).map(([n, v]) => { const vm = porMeta[n] || 0; return `
     <button class="cb" data-cat="${esc(n)}" title="Ver lançamentos de ${esc(n)}">
       <span class="nm"><span class="ci">${SVG(icCat(n), 16)}</span><span class="nx">${esc(n)}${metaDe(n) ? `<small class="${vm > metaDe(n) ? 'estourou' : ''}">meta ${brl(metaDe(n))}${vm > metaDe(n) ? ' · passou ' + brl(vm - metaDe(n)) : ' · falta ' + brl(metaDe(n) - vm)}</small>` : ''}</span></span>
       <span class="bar">${v ? `<i style="width:${v / maxCat * 100}%"></i>` : ''}${metaDe(n) ? `<span class="mt" style="left:${metaDe(n) / maxCat * 100}%" title="Meta ${brl(metaDe(n))}"></span>` : ''}</span>
       <span class="vv">${brl(v)}</span>
       <span class="pp">${(v / totSai * 100).toFixed(1).replace('.', ',')}%</span>
-    </button>`; }).join('') || '<div class="mut">Sem saídas neste mês.</div>';
+    </button>`; }).join('') + (celular() && ordem.length > 5 ? `<button class="lnk" id="bCatsMais" style="margin:8px auto 0;display:block">${catsTodas ? '− Ver menos' : '+ Ver mais ' + (ordem.length - 5)}</button>` : '') || '<div class="mut">Sem saídas neste mês.</div>';
   desenhaRosca(ordem.filter(([, v]) => v > 0), soma(sai));
 
   // a pagar
@@ -1917,6 +1919,7 @@ $('#abas').addEventListener('click', e => { const b = e.target.closest('button')
   const b = e.target.closest('[data-conta]'); if (!b) return;
   fConta = b.dataset.conta; fCat = null; render(); irPara('lanc');
 }));
+$('#cats').addEventListener('click', e => { if (e.target.closest('#bCatsMais')) { catsTodas = !catsTodas; render(); } });
 ['#cats', '#rosca'].forEach(sel => $(sel).addEventListener('click', e => {
   const b = e.target.closest('[data-cat]'); if (!b || !b.dataset.cat) return;
   fCat = b.dataset.cat; fConta = null; render(); irPara('lanc');
