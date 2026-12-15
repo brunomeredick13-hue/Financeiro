@@ -928,7 +928,8 @@ function efeito(l, cid) {
   if (l.conta_destino_id == cid && l.tipo === 'saida') e += v;
   // adiantamento de cartão: o dinheiro sai da conta de origem
   if (l.conta_origem_id == cid) e -= Math.abs(v);
-  if (l.tipo === 'saida' && l.conta_id != cid) {
+  // gasto numa conta sem saldo (cartão, "Demais contas") sai da conta que paga ela — transferência não, senão +v e −v se anulam
+  if (l.tipo === 'saida' && l.conta_id != cid && !l.conta_destino_id) {
     const orig = contas.find(x => x.id == l.conta_id);
     // adiantamento com conta de origem: só abate da conta que paga a fatura quando a fatura for paga
     if (orig && !temSaldo(orig) && orig.conta_pagamento_id == cid && !(l.conta_origem_id && fatAbertas.has(l.conta_id + '|' + l.competencia))) e -= v;
@@ -1702,7 +1703,8 @@ function renderLanc(base) {
   } else
   $('#rodape').innerHTML = `<span class="mut">${lista.length} lançamento(s)</span>
     <span class="mut">Entradas <b class="in">${brl(tE)}</b></span>
-    <span class="mut">Saídas <b class="out">${brl(tS)}</b></span>${tAd ? `
+    <span class="mut">Saídas <b class="out">${brl(tS)}</b></span>
+    <span class="mut">Saldo <b class="${tE + tR - tS < 0 ? 'out' : 'in'}">${brl(tE + tR - tS)}</b></span>${tAd ? `
     <span class="mut">Adiantamento de cartão <b class="out">${brl(tAd)}</b></span>` : ''}${tR ? `
     <span class="mut">Rendimentos <b style="color:#F5B83D">${brl(tR)}</b></span>` : ''}${tT ? `
     <span class="mut">Transferências <b style="color:#A78BFA">${brl(tT)}</b></span>` : ''}${tEst ? `
@@ -1965,6 +1967,8 @@ $('#tbody').addEventListener('click', async e => {
   if (st) {
     const l = lancs.find(x => x.id == st.dataset.st);
     if (l.status !== 'pago') return abrirBaixa(l); // pendente/previsto → janela de baixa
+    // pago → pendente tira do saldo real: pede confirmação para não desmarcar sem querer
+    if (!confirm(`Voltar "${l.descricao}" (${brl(l.valor)}) para PENDENTE? Ele deixa de contar no saldo.`)) return;
     const novo = 'pendente';
     const { error } = await sb.from('lancamentos').update({ status: novo }).eq('id', l.id);
     if (error) return alert('Erro: ' + error.message);
