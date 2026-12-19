@@ -41,7 +41,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .abas{display:flex;gap:4px;flex-wrap:wrap}
 .abas button{display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:8px;border:0;background:transparent;color:var(--mut)}
 .abas button.on{background:linear-gradient(180deg,#2D2240,#211A30);box-shadow:inset 0 -2px 0 var(--acc);color:var(--txt);font-weight:600}
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:10px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* cards */
@@ -528,7 +528,6 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
       <div class="card kpi k-in"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7L7 17"/><path d="M16 17H7V8"/></svg></span><div><div class="l" id="kRecL">Recebido</div><div class="v in" id="kRec"></div></div></div>
       <div class="card kpi k-out"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></span><div><div class="l" id="kPagoL">Pago</div><div class="v out" id="kPago"></div></div></div>
       <div class="card kpi k-warn"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><div class="l" id="kFaltaL">Falta pagar</div><div class="v" style="color:var(--warn)" id="kFalta"></div></div></div>
-      <div class="card kpi k-in" style="--kc:#94A3B8"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11"/></svg></span><div><div class="l" id="kRealL">Saldo real em conta</div><div class="v" id="kReal"></div></div></div>
       <div class="card kpi k-res" style="--kc:#94A3B8"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></span><div><div class="l" id="kSaldoL">Saldo previsto</div><div class="v" id="kSaldo"></div></div></div>
       <div class="card kpi k-res"><span class="ki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><div class="l" id="kResL">Resultado previsto do mês</div><div class="v" id="kRes"></div></div></div>
     </div>
@@ -1478,29 +1477,21 @@ function render() {
   $('#kRecL').textContent = aRec >= 0.005 ? 'Recebido · a receber ' + brl(aRec) : 'Recebido';
   $('#kPago').textContent = brl(soma(sai.filter(l => l.status === 'pago')) - est);
   $('#kPagoL').textContent = 'Pago';
-  // metas contam também as transferências (ex.: aplicar no CDB conta para a meta de Investimento)
-  const restMeta = metasRestantes(base.filter(l => l.tipo === 'saida' && !catEstorno(l) && !catNaoIdent(l)));
   // falta pagar = só gastos lançados e ainda não pagos (metas não são contas a pagar)
   // mesmo cálculo da lista "A pagar" (fatura do cartão já descontada de adiantamentos e estornos)
   const ap = calcAPagar(base);
   $('#kFalta').textContent = brl(ap.total);
   $('#kFaltaL').textContent = ap.n ? `Falta pagar · ${ap.n} ${ap.n === 1 ? 'conta' : 'contas'}` : 'Falta pagar';
-  $('#kFaltaL').title = restMeta ? 'Ainda falta gastar ' + brl(restMeta) + ' das metas (não está somado aqui)' : '';
-  const res = soma(ent) + rend - (soma(sai) - est) - restMeta; // rendimento entra no resultado, não no recebido
+  const res = soma(ent) + rend - (soma(sai) - est); // rendimento entra no resultado, não no recebido
   $('#kRes').textContent = brl(res);
   $('#kRes').style.color = res >= 0 ? 'var(--in)' : 'var(--out)';
-  $('#kResL').textContent = restMeta ? 'Resultado previsto · metas −' + brl(restMeta) : 'Resultado previsto do mês';
+  $('#kResL').textContent = 'Resultado previsto do mês';
   const correntes = saldosContas().filter(x => x.c.tipo !== 'investimento');
   const ant = correntes.reduce((t, x) => t + x.ant, 0);
-  const restMetaTodos = fPF === 'PJ' ? metasRestantes(lancs.filter(l => l.tipo === 'saida' && !catEstorno(l) && !catNaoIdent(l))) : restMeta;
-  const saldo = correntes.reduce((t, x) => t + x.prev, 0) - restMetaTodos;
+  const saldo = correntes.reduce((t, x) => t + x.prev, 0);
   $('#kSaldo').textContent = brl(saldo);
   $('#kSaldo').style.color = saldo >= 0 ? 'var(--txt)' : 'var(--out)';
   $('#kSaldoL').textContent = 'Saldo previsto em conta · anterior ' + brl(ant);
-  const real = correntes.reduce((t, x) => t + x.real, 0);
-  $('#kReal').textContent = brl(real);
-  $('#kReal').style.color = real >= 0 ? 'var(--txt)' : 'var(--out)';
-  $('#kRealL').textContent = 'Saldo real em conta · só pagos';
 
   renderPainel(base, ent, sai);
   renderLanc(base);
@@ -2042,7 +2033,6 @@ function irTipo(t, st = null) { fSt = st; fTipo = t; setSeg($('#segTipo'), t); f
 $('#kRec').closest('.kpi').onclick = () => irTipo('entrada', 'pago');
 $('#kPago').closest('.kpi').onclick = () => irTipo('saida', 'pago');
 $('#kFalta').closest('.kpi').onclick = () => irTipo('aberto');
-$('#kReal').closest('.kpi').onclick = () => irTipo('todos', 'pago');
 $('#kSaldo').closest('.kpi').onclick = () => irTipo('todos');
 $('#kRes').closest('.kpi').onclick = () => irTipo('todos');
 $('#bAtualizar').onclick = () => location.reload();
