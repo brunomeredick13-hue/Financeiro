@@ -206,6 +206,11 @@ tbody tr:hover{background:linear-gradient(90deg,#241C33,transparent)}
 .modal{background:var(--bg);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:460px;max-height:94vh;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
 @media(min-width:600px){.ov{align-items:center}.modal{border-radius:16px}}
 #ov .modal{max-width:780px}
+#ovFat .modal{max-width:720px}
+#fvBody td.c-valor{white-space:nowrap}
+tr.fatg{cursor:pointer}
+tr.fatg td.c-desc svg{vertical-align:-3px;margin-right:4px;color:#F9A8D4}
+.fv-res{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px}
 @media(min-width:800px){#ov .grid2.g4{grid-template-columns:repeat(4,1fr)}}
 .mhead{display:flex;justify-content:space-between;align-items:center}
 .mhead h2{margin:0;font-size:16px}
@@ -657,6 +662,19 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
   <button class="fab" id="bNovo" aria-label="Novo lançamento">+</button>
 </div>
 
+<!-- MODAL FATURA (gastos do cartão agrupados) -->
+<div id="ovFat" class="ov hidden">
+  <div class="modal">
+    <div class="mhead">
+      <h2 id="fvTitulo">Fatura</h2>
+      <button class="icon" id="fvFechar" aria-label="Fechar">✕</button>
+    </div>
+    <div class="fv-res" id="fvRes"></div>
+    <div class="tbl"><table><tbody id="fvBody"></tbody></table></div>
+    <div class="mut" style="font-size:12px">Clique no status para dar baixa · dois cliques na linha para editar.</div>
+  </div>
+</div>
+
 <!-- MODAL LANÇAMENTO -->
 <div id="ov" class="ov hidden">
   <div class="modal">
@@ -842,6 +860,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const celular = () => matchMedia('(max-width:900px)').matches;
+let fatGrupos = {}, fatVer = null;
 let catsTodas = false, fatAbertas = new Set(), contas = [], cats = [], lancs = [], hist = [], prox = [], pagosTodos = [], recs = [], metas = [], antes = [], perfil = {}, fotoNova;
 let mes = inicioMes(new Date());
 let fSt = null;
@@ -1660,6 +1679,10 @@ function renderLanc(base) {
   // filtros por coluna (funil) e ordenação (clique no cabeçalho)
   lancBase = lista;
   lista = aplicaColFil(lista);
+  // filtrando um CARTÃO mostra cada compra; senão, compras de cartão viram uma linha "Fatura" (clique abre os gastos)
+  const cartaoFiltro = fConta && contas.find(c => c.id == fConta)?.tipo === 'cartao';
+  const listaInd = lista;
+  if (!cartaoFiltro) lista = agrupaFaturas(lista); else fatGrupos = {};
   if (ordK) {
     const col = COLS.find(c => c.k === ordK);
     lista = [...lista].sort((a, b) => {
@@ -1684,24 +1707,23 @@ function renderLanc(base) {
   $('#filtros').innerHTML = chips.join('');
 
   // totais: a linha espelho (+ da transferência) não soma de novo
-  const real = lista.filter(l => !l._espelho);
+  const real = listaInd.filter(l => !l._espelho);
   const tR = soma(real.filter(eRendimento));
-  const tE = soma(real.filter(eReceita)), tS = soma(real.filter(eGasto)), tAd = soma(lista.filter(l => l._adiant)), tT = soma(lista.filter(l => (eTransf(l) || l._espelho) && !l._adiant)) / (fConta ? 1 : 2), tEst = soma(real.filter(eEstorno)), tEstS = soma(real.filter(eEstornoSai));
+  const tE = soma(real.filter(eReceita)), tS = soma(real.filter(eGasto)), tAd = soma(listaInd.filter(l => l._adiant)), tT = soma(listaInd.filter(l => (eTransf(l) || l._espelho) && !l._adiant)) / (fConta ? 1 : 2), tEst = soma(real.filter(eEstorno)), tEstS = soma(real.filter(eEstornoSai));
   // filtrando um CARTÃO: adiantamento/abatimento (saída negativa) vai em Entradas; a fatura inteira (todas as compras, inclusive estorno) em Saídas
-  const cartaoFiltro = fConta && contas.find(c => c.id == fConta)?.tipo === 'cartao';
   if (cartaoFiltro) {
     const saidasCard = real.filter(l => l.tipo === 'saida' && !l.conta_destino_id);
     const adiant = -soma(saidasCard.filter(l => Number(l.valor) < 0));
     const fatura = soma(saidasCard.filter(l => Number(l.valor) > 0));
     const pagoFat = soma(saidasCard.filter(l => Number(l.valor) > 0 && l.status === 'pago'));
     const falta = fatura - adiant - pagoFat;
-    $('#rodape').innerHTML = `<span class="mut">${lista.length} lançamento(s)</span>
+    $('#rodape').innerHTML = `<span class="mut">${listaInd.length} lançamento(s)</span>
       <span class="mut">Entradas (adiantamento) <b class="in">${brl(adiant)}</b></span>
       <span class="mut">Saídas (fatura total) <b class="out">${brl(fatura)}</b></span>${pagoFat ? `
       <span class="mut">Já pago <b class="in">${brl(pagoFat)}</b></span>` : ''}
       <span class="mut">Falta pagar da fatura <b style="color:var(--warn)">${brl(Math.max(0, falta))}</b></span>`;
   } else
-  $('#rodape').innerHTML = `<span class="mut">${lista.length} lançamento(s)</span>
+  $('#rodape').innerHTML = `<span class="mut">${listaInd.length} lançamento(s)</span>
     <span class="mut">Entradas <b class="in">${brl(tE)}</b></span>
     <span class="mut">Saídas <b class="out">${brl(tS)}</b></span>
     <span class="mut">Saldo <b class="${tE + tR - tS < 0 ? 'out' : 'in'}">${brl(tE + tR - tS)}</b></span>${tAd ? `
@@ -1711,9 +1733,10 @@ function renderLanc(base) {
     <span class="mut">Estornos a receber <b style="color:var(--warn)">${brl(tEst)}</b></span>` : ''}${tEstS ? `
     <span class="mut">Saídas a estornar <b style="color:var(--warn)">${brl(tEstS)}</b></span>` : ''}`;
 
-  lancVis = lista;
+  lancVis = listaInd;
   $('#vazio').classList.toggle('hidden', lista.length > 0);
   $('#tbody').innerHTML = lista.map(l => {
+    if (l._fat) return linhaFat(l);
     const parc = l.total_parcelas ? `${l.parcela}/${l.total_parcelas}` : (l.recorrente_id ? 'fixo' : '—');
     const ehT = (eTransf(l) || l._espelho) && !l._adiant;
     const conta = l.contas?.nome || '', cat = l._adiant ? 'Adiantamento de cartão' : ehT ? 'Transferência' : (l.categorias?.nome || '');
@@ -1741,7 +1764,110 @@ function renderLanc(base) {
     </tr>`;
   }).join('');
   pintaSel();
+  if (fatVer != null) pintaFat();
 }
+
+/* ---------- FATURA AGRUPADA (lançamentos) ---------- */
+const ehCompraCartao = l => !l._espelho && !eTransf(l) && contas.find(c => c.id == l.conta_id)?.tipo === 'cartao';
+function agrupaFaturas(lista) {
+  fatGrupos = {};
+  const out = [];
+  lista.forEach(l => {
+    if (!ehCompraCartao(l)) return out.push(l);
+    let g = fatGrupos[l.conta_id];
+    if (!g) {
+      g = fatGrupos[l.conta_id] = { _fat: true, _itens: [], id: -Number(l.conta_id), conta_id: l.conta_id, contas: l.contas,
+        descricao: 'Fatura ' + (l.contas?.nome || ''), categorias: { nome: 'Fatura' } };
+      out.push(g);
+    }
+    g._itens.push(l);
+  });
+  Object.values(fatGrupos).forEach(g => {
+    const it = g._itens;
+    const v = it.reduce((t, l) => t + (l.tipo === 'entrada' ? -1 : 1) * Number(l.valor), 0);
+    g.tipo = v < 0 ? 'entrada' : 'saida';
+    g.valor = Math.abs(v);
+    g.data = it.reduce((m, l) => l.data > m ? l.data : m, it[0].data);
+    const pagos = it.filter(l => l.status === 'pago').length;
+    g.status = pagos === it.length ? 'pago' : 'pendente';
+    g._parcial = pagos > 0 && pagos < it.length;
+    const pf = [...new Set(it.map(l => l.pf_pj))];
+    g.pf_pj = pf.length === 1 ? pf[0] : 'PF/PJ';
+  });
+  return out;
+}
+function linhaFat(g) {
+  const cor = estiloConta(g.conta_id).cor, n = g._itens.length;
+  const ks = g._itens.map(chaveSel), mk = ks.every(k => selLanc.has(k));
+  const vs = (g.tipo === 'entrada' ? 1 : -1) * g.valor;
+  const [bg, fg] = TIPO_COR[tipoTxt(g)];
+  const stTxt = g.status === 'pago' ? 'Pago' : g._parcial ? 'Parcial' : 'Pendente';
+  return `<tr data-fat="${g.conta_id}" class="fatg${mk ? ' sel' : ''}" title="Clique para ver os gastos da fatura">
+    <td class="ck"><input type="checkbox" data-selg="${g.conta_id}" ${mk ? 'checked' : ''} aria-label="Selecionar fatura"></td>
+    <td class="mut">${g.data.slice(8, 10)}</td>
+    <td class="c-desc">${SVG(IC.cartao, 16)}${esc(g.descricao)} <span class="mut" style="font-size:12px;font-weight:400">· ${n} ${n === 1 ? 'gasto' : 'gastos'}</span></td>
+    <td class="c-sub">${esc(g.contas?.nome || '')} (Cartão) · ${n} ${n === 1 ? 'gasto' : 'gastos'} · ${g.pf_pj}</td>
+    <td><span class="tag" style="background:${bg};color:${fg};font-weight:600">${tipoTxt(g)}</span></td>
+    <td><span class="dot" style="background:${cor};box-shadow:0 0 8px ${cor}"></span>${esc(g.contas?.nome || '')} <span class="mut" style="font-size:11px">· Cartão</span></td>
+    <td><span class="tag" style="background:#3A1A2E;color:#F9A8D4">Fatura</span></td>
+    <td class="mut">—</td>
+    <td class="mut">${g.pf_pj}</td>
+    <td class="c-valor r ${vs >= 0 ? 'in' : 'out'}" style="font-weight:700">${vs >= 0 ? '+ ' : '− '}${brl(Math.abs(vs))}</td>
+    <td class="c-st"><button class="st ${g.status}" data-fatst="${g.conta_id}" title="${g.status === 'pago' ? 'Fatura paga' : 'Clique para pagar a fatura'}">${stTxt}</button></td>
+    <td class="acao"><button class="ib" data-fatver="${g.conta_id}" aria-label="Ver gastos da fatura" title="Ver gastos">${SVG(IC.cartao, 18)}</button></td>
+  </tr>`;
+}
+function abreFat(cid) { fatVer = cid; pintaFat(); $('#ovFat').classList.remove('hidden'); }
+function fechaFat() { fatVer = null; $('#ovFat').classList.add('hidden'); }
+function pintaFat() {
+  const g = fatGrupos[fatVer];
+  if (!g) return fechaFat();
+  const its = [...g._itens].sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
+  const sv = l => (l.tipo === 'entrada' ? -1 : 1) * Number(l.valor);
+  const tot = its.reduce((t, l) => t + sv(l), 0), pago = its.filter(l => l.status === 'pago').reduce((t, l) => t + sv(l), 0);
+  $('#fvTitulo').textContent = `${g.descricao} · ${MESES[mes.getMonth()].toLowerCase()}`;
+  $('#fvRes').innerHTML = `<span class="mut">${its.length} ${its.length === 1 ? 'gasto' : 'gastos'}</span>
+    <span class="mut">Total <b class="out">${brl(tot)}</b></span>${pago ? `
+    <span class="mut">Já pago <b class="in">${brl(pago)}</b></span>` : ''}
+    <span class="mut">Falta pagar <b style="color:var(--warn)">${brl(Math.max(0, tot - pago))}</b></span>`;
+  $('#fvBody').innerHTML = its.map(l => {
+    const vs = -sv(l), cat = l.categorias?.nome || '', parc = parcTxt(l);
+    return `<tr data-id="${l.id}" title="Dois cliques para editar">
+      <td class="mut">${l.data.slice(8, 10)}/${l.data.slice(5, 7)}</td>
+      <td class="c-desc">${esc(l.descricao)}</td>
+      <td class="c-sub">${l.data.slice(8, 10)}/${l.data.slice(5, 7)} · ${esc(cat)}${parc !== '—' ? ' · ' + parc : ''} · ${l.pf_pj}</td>
+      <td><span class="tag">${esc(cat)}</span></td>
+      <td class="mut">${parc}</td>
+      <td class="mut">${l.pf_pj}</td>
+      <td class="c-valor r ${vs >= 0 ? 'in' : 'out'}" style="font-weight:700">${vs >= 0 ? '+ ' : '− '}${brl(Math.abs(vs))}</td>
+      <td class="c-st"><button class="st ${l.status}" data-st="${l.id}" title="Clique para alternar pago/pendente">${stNome(l.status)}</button></td>
+      <td class="acao">
+        <button class="ib" data-edit="${l.id}" aria-label="Editar lançamento" title="Editar">${SVG(IC.edit, 18)}</button>
+        <button class="ib del" data-del="${l.id}" aria-label="Excluir lançamento" title="Excluir">${SVG(IC.lixo, 18)}</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+async function pagaFatGrupo(cid) {
+  const g = fatGrupos[cid]; if (!g) return;
+  if (g.status === 'pago') return abreFat(cid);
+  const ids = g._itens.filter(l => l.tipo === 'saida' && l.status !== 'pago').map(l => l.id);
+  if (!ids.length || !confirm(`Marcar a ${g.descricao} (${ids.length} lançamento(s)) como paga?`)) return;
+  const { error } = await sb.from('lancamentos').update({ status: 'pago' }).in('id', ids);
+  if (error) return alert('Erro: ' + error.message);
+  carregarMes();
+}
+$('#fvFechar').onclick = fechaFat;
+$('#ovFat').addEventListener('click', e => { if (e.target.id === 'ovFat') fechaFat(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && fatVer != null && [...document.querySelectorAll('.ov')].every(o => o.id === 'ovFat' || o.classList.contains('hidden'))) fechaFat();
+});
+$('#fvBody').addEventListener('dblclick', e => {
+  if (e.target.closest('button')) return;
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  const l = lancs.find(x => x.id == tr.dataset.id);
+  if (l) { window.getSelection()?.removeAllRanges(); abrirForm(l); }
+});
 
 /* ---------- LANÇAMENTOS: ORDENAR E FILTRAR POR COLUNA ---------- */
 const parcTxt = l => l.total_parcelas ? `${l.parcela}/${l.total_parcelas}` : (l.recorrente_id ? 'fixo' : '—');
@@ -1882,6 +2008,12 @@ function pintaSel() {
   }
 }
 $('#tbody').addEventListener('change', e => {
+  const cg = e.target.closest('[data-selg]');
+  if (cg) {
+    (fatGrupos[cg.dataset.selg]?._itens || []).forEach(l => { if (cg.checked) selLanc.add(chaveSel(l)); else selLanc.delete(chaveSel(l)); });
+    cg.closest('tr').classList.toggle('sel', cg.checked);
+    return pintaSel();
+  }
   const c = e.target.closest('[data-sel]'); if (!c) return;
   if (c.checked) selLanc.add(c.dataset.sel); else selLanc.delete(c.dataset.sel);
   c.closest('tr').classList.toggle('sel', c.checked);
@@ -1962,7 +2094,15 @@ $('#tbody').addEventListener('dblclick', e => {
   const l = lancs.find(x => x.id == tr.dataset.id);
   if (l) { window.getSelection()?.removeAllRanges(); abrirForm(l); }
 });
-$('#tbody').addEventListener('click', async e => {
+$('#tbody').addEventListener('click', e => {
+  const fs = e.target.closest('[data-fatst]');
+  if (fs) return pagaFatGrupo(fs.dataset.fatst);
+  const fr = e.target.closest('tr[data-fat]');
+  if (fr && !e.target.closest('.ck')) return abreFat(fr.dataset.fat);
+  acaoLanc(e);
+});
+$('#fvBody').addEventListener('click', e => acaoLanc(e));
+async function acaoLanc(e) {
   const st = e.target.closest('[data-st]');
   if (st) {
     const l = lancs.find(x => x.id == st.dataset.st);
@@ -1984,7 +2124,7 @@ $('#tbody').addEventListener('click', async e => {
     if (error) return alert('Erro: ' + error.message);
     carregarMes();
   }
-});
+}
 
 $('#bGerar').onclick = async () => {
   const bt = $('#bGerar'); if (bt.disabled) return;
