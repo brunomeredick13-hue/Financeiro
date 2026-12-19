@@ -209,6 +209,10 @@ tbody tr:hover{background:linear-gradient(90deg,#241C33,transparent)}
 #ovFat .modal{max-width:720px}
 #fvBody td.c-valor{white-space:nowrap}
 tr.fatg{cursor:pointer}
+.fat-h{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 4px;font-size:14px}
+#tbodyFat td:first-child{width:1%}
+#tbodyFat td.c-valor{white-space:nowrap;width:1%}
+#tbodyFat td.c-st,#tbodyFat td.acao{width:1%}
 tr.fatg td.c-desc svg{vertical-align:-3px;margin-right:4px;color:#F9A8D4}
 .fv-res{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px}
 @media(min-width:800px){#ov .grid2.g4{grid-template-columns:repeat(4,1fr)}}
@@ -588,6 +592,10 @@ th.ck,td.ck{width:36px;padding-left:12px;padding-right:0}
       </div>
     </div>
     <div class="filtros" id="filtros"></div>
+    <div id="fatIlha" class="tbl tlanc hidden" style="margin-bottom:14px">
+      <div class="fat-h"><b>Faturas de cartão</b><span class="mut" id="fatIlhaTot"></span></div>
+      <table><tbody id="tbodyFat"></tbody></table>
+    </div>
     <div class="tbl tlanc">
       <table>
         <thead id="thLanc"></thead>
@@ -1734,9 +1742,15 @@ function renderLanc(base) {
     <span class="mut">Saídas a estornar <b style="color:var(--warn)">${brl(tEstS)}</b></span>` : ''}`;
 
   lancVis = listaInd;
-  $('#vazio').classList.toggle('hidden', lista.length > 0);
+  // faturas numa ilha separada, acima dos demais lançamentos
+  const fats = lista.filter(l => l._fat);
+  lista = lista.filter(l => !l._fat);
+  $('#fatIlha').classList.toggle('hidden', !fats.length);
+  $('#tbodyFat').innerHTML = fats.map(linhaFat).join('');
+  const tFat = fats.reduce((t, g) => t + (g.tipo === 'entrada' ? -1 : 1) * g.valor, 0);
+  $('#fatIlhaTot').innerHTML = fats.length ? `Total <b class="out">${brl(tFat)}</b>` : '';
+  $('#vazio').classList.toggle('hidden', lista.length > 0 || fats.length > 0);
   $('#tbody').innerHTML = lista.map(l => {
-    if (l._fat) return linhaFat(l);
     const parc = l.total_parcelas ? `${l.parcela}/${l.total_parcelas}` : (l.recorrente_id ? 'fixo' : '—');
     const ehT = (eTransf(l) || l._espelho) && !l._adiant;
     const conta = l.contas?.nome || '', cat = l._adiant ? 'Adiantamento de cartão' : ehT ? 'Transferência' : (l.categorias?.nome || '');
@@ -1804,14 +1818,9 @@ function linhaFat(g) {
   const stTxt = g.status === 'pago' ? 'Pago' : g._parcial ? 'Parcial' : 'Pendente';
   return `<tr data-fat="${g.conta_id}" class="fatg${mk ? ' sel' : ''}" title="Clique para ver os gastos da fatura">
     <td class="ck"><input type="checkbox" data-selg="${g.conta_id}" ${mk ? 'checked' : ''} aria-label="Selecionar fatura"></td>
-    <td class="mut">${g.data.slice(8, 10)}</td>
     <td class="c-desc">${SVG(IC.cartao, 16)}${esc(g.descricao)} <span class="mut" style="font-size:12px;font-weight:400">· ${n} ${n === 1 ? 'gasto' : 'gastos'}</span></td>
-    <td class="c-sub">${esc(g.contas?.nome || '')} (Cartão) · ${n} ${n === 1 ? 'gasto' : 'gastos'} · ${g.pf_pj}</td>
-    <td><span class="tag" style="background:${bg};color:${fg};font-weight:600">${tipoTxt(g)}</span></td>
-    <td><span class="dot" style="background:${cor};box-shadow:0 0 8px ${cor}"></span>${esc(g.contas?.nome || '')} <span class="mut" style="font-size:11px">· Cartão</span></td>
-    <td><span class="tag" style="background:#3A1A2E;color:#F9A8D4">Fatura</span></td>
-    <td class="mut">—</td>
-    <td class="mut">${g.pf_pj}</td>
+    <td class="c-sub">${n} ${n === 1 ? 'gasto' : 'gastos'} · ${g.pf_pj}</td>
+    <td class="mut" style="white-space:nowrap"><span class="dot" style="background:${cor};box-shadow:0 0 8px ${cor}"></span>${g.pf_pj}</td>
     <td class="c-valor r ${vs >= 0 ? 'in' : 'out'}" style="font-weight:700">${vs >= 0 ? '+ ' : '− '}${brl(Math.abs(vs))}</td>
     <td class="c-st"><button class="st ${g.status}" data-fatst="${g.conta_id}" title="${g.status === 'pago' ? 'Fatura paga' : 'Clique para pagar a fatura'}">${stTxt}</button></td>
     <td class="acao"><button class="ib" data-fatver="${g.conta_id}" aria-label="Ver gastos da fatura" title="Ver gastos">${SVG(IC.cartao, 18)}</button></td>
@@ -2093,6 +2102,18 @@ $('#tbody').addEventListener('dblclick', e => {
   const tr = e.target.closest('tr[data-id]'); if (!tr) return;
   const l = lancs.find(x => x.id == tr.dataset.id);
   if (l) { window.getSelection()?.removeAllRanges(); abrirForm(l); }
+});
+$('#tbodyFat').addEventListener('click', e => {
+  const fs = e.target.closest('[data-fatst]');
+  if (fs) return pagaFatGrupo(fs.dataset.fatst);
+  const fr = e.target.closest('tr[data-fat]');
+  if (fr && !e.target.closest('.ck')) return abreFat(fr.dataset.fat);
+});
+$('#tbodyFat').addEventListener('change', e => {
+  const cg = e.target.closest('[data-selg]'); if (!cg) return;
+  (fatGrupos[cg.dataset.selg]?._itens || []).forEach(l => { if (cg.checked) selLanc.add(chaveSel(l)); else selLanc.delete(chaveSel(l)); });
+  cg.closest('tr').classList.toggle('sel', cg.checked);
+  pintaSel();
 });
 $('#tbody').addEventListener('click', e => {
   const fs = e.target.closest('[data-fatst]');
